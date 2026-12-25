@@ -3,7 +3,7 @@ import {
   biomeAccent,
   createBackgroundTexture,
   createWorldTexture,
-  drawTile,
+  drawWorld,
 } from './art';
 import {
   BIOME_LABELS,
@@ -330,10 +330,10 @@ export class WorldScene extends Phaser.Scene {
     this.showActionNote(`поставлено: ${TILE_LABELS[tile] ?? 'блок'}`);
   }
 
-  private redrawTile(x: number, y: number): void {
-    this.worldContext.clearRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
-    const tile = this.world.tiles[tileIndex(x, y)] as TileId;
-    if (tile !== TileId.Air) drawTile(this.worldContext, tile, x, y, this.world.seed);
+  private redrawTile(_x: number, _y: number): void {
+    // Contours and connected texture can cross tile boundaries, so an edit redraws the
+    // coherent terrain mass instead of leaving an old seam around the changed block.
+    drawWorld(this.worldContext, this.world);
     this.worldTexture.refresh();
     if (this.tileCountElement) this.tileCountElement.textContent = String(countSolidTiles(this.world));
   }

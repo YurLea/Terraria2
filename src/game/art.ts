@@ -84,11 +84,6 @@ function tileNoise(context: PixelContext, x: number, y: number, colors: string[]
   }
 }
 
-function tileEdge(context: PixelContext, x: number, y: number, bottom: string, side: string): void {
-  pixel(context, side, x + TILE_SIZE - 1, y + 1, 1, TILE_SIZE - 2);
-  pixel(context, bottom, x + 1, y + TILE_SIZE - 1, TILE_SIZE - 2, 1);
-}
-
 export function createCanvasTexture(
   scene: Phaser.Scene,
   key: string,
@@ -109,50 +104,61 @@ export function createCanvasTexture(
   return { canvas, context, texture };
 }
 
-export function drawTile(context: PixelContext, tile: TileId, tileX: number, tileY: number, seed: number): void {
+type TileDrawOptions = {
+  topExposed?: boolean;
+};
+
+export function drawTile(
+  context: PixelContext,
+  tile: TileId,
+  tileX: number,
+  tileY: number,
+  seed: number,
+  options: TileDrawOptions = {},
+): void {
   const x = tileX * TILE_SIZE;
   const y = tileY * TILE_SIZE;
+  const topExposed = options.topExposed ?? true;
 
   if (tile === TileId.MeadowGrass) {
-    // A bright, irregular turf cap over warm soil.
-    pixel(context, '#684938', x, y, TILE_SIZE, TILE_SIZE);
-    pixel(context, '#7f563e', x, y + 4, TILE_SIZE, 5);
-    pixel(context, '#5a3e34', x, y + 10, TILE_SIZE, 6);
-    pixel(context, '#2e5c43', x, y, TILE_SIZE, 2);
-    pixel(context, '#4b8a4e', x, y + 2, TILE_SIZE, 2);
-    pixel(context, '#71ad58', x + 1, y + 2, 5, 1);
-    pixel(context, '#8bc863', x + 8, y + 2, 4, 1);
-    pixel(context, '#3b7445', x + 14, y + 1, 2, 2);
-    pixel(context, '#9bd26a', x + 3, y, 1, 2);
-    pixel(context, '#9bd26a', x + 11, y, 1, 2);
-    tileNoise(context, tileX, tileY, ['#543a32', '#956748', '#6d4937', '#3e6e45'], seed, 8);
-    pixel(context, '#3d6d43', x + 1, y + 6, 2, 1);
+    // The turf is one continuous cap; no per-tile outline is painted around it.
+    pixel(context, '#674838', x, y, TILE_SIZE, TILE_SIZE);
+    pixel(context, '#80573e', x, y + 4, TILE_SIZE, 5);
+    pixel(context, '#593d33', x, y + 10, TILE_SIZE, 6);
+    if (topExposed) {
+      pixel(context, '#2e5e43', x, y, TILE_SIZE, 2);
+      pixel(context, '#4d8d4d', x, y + 2, TILE_SIZE, 2);
+      pixel(context, '#72b35a', x + 1, y + 2, 5, 1);
+      pixel(context, '#8dca65', x + 8, y + 2, 4, 1);
+      pixel(context, '#3c7444', x + 14, y + 1, 2, 2);
+      pixel(context, '#a0d36d', x + 3, y, 1, 2);
+      pixel(context, '#a0d36d', x + 11, y, 1, 2);
+    }
+    tileNoise(context, tileX, tileY, ['#503831', '#956648', '#704a38', '#3f7046'], seed, 8);
+    pixel(context, '#3b6d42', x + 1, y + 6, 2, 1);
     pixel(context, '#a47650', x + 10, y + 8, 3, 1);
-    tileEdge(context, x, y, '#3e2d2d', '#594039');
     return;
   }
 
   if (tile === TileId.Soil) {
-    pixel(context, '#674837', x, y, TILE_SIZE, TILE_SIZE);
+    pixel(context, '#674838', x, y, TILE_SIZE, TILE_SIZE);
     pixel(context, '#80573f', x + 1, y + 1, 7, 2);
     pixel(context, '#503831', x + 7, y + 5, 6, 2);
     pixel(context, '#956648', x + 2, y + 10, 3, 1);
     pixel(context, '#3f3030', x + 11, y + 12, 4, 2);
-    tileNoise(context, tileX, tileY, ['#4f3732', '#936246', '#754a37', '#b2764e'], seed, 7);
-    tileEdge(context, x, y, '#3d2d2e', '#533930');
+    tileNoise(context, tileX, tileY, ['#513832', '#936246', '#754a37', '#a9704d'], seed, 7);
     return;
   }
 
   if (tile === TileId.Stone) {
-    pixel(context, '#4d5662', x, y, TILE_SIZE, TILE_SIZE);
-    pixel(context, '#646d77', x + 1, y + 1, 6, 2);
-    pixel(context, '#3a444f', x + 8, y + 4, 6, 3);
-    pixel(context, '#68737d', x + 2, y + 8, 4, 2);
-    pixel(context, '#303a47', x + 9, y + 11, 5, 2);
-    tileNoise(context, tileX, tileY, ['#37424e', '#7a8389', '#424d58', '#252f3c'], seed, 6);
-    pixel(context, '#89918f', x + 4, y + 5, 2, 1);
-    pixel(context, '#252f3a', x + 6, y + 5, 2, 1);
-    tileEdge(context, x, y, '#29323e', '#3d4752');
+    pixel(context, '#505963', x, y, TILE_SIZE, TILE_SIZE);
+    pixel(context, '#68727b', x + 1, y + 1, 6, 2);
+    pixel(context, '#3b454f', x + 8, y + 4, 6, 3);
+    pixel(context, '#6b757e', x + 2, y + 8, 4, 2);
+    pixel(context, '#303a46', x + 9, y + 11, 5, 2);
+    tileNoise(context, tileX, tileY, ['#3a4550', '#778188', '#46515a', '#2b3540'], seed, 6);
+    pixel(context, '#89928f', x + 4, y + 5, 2, 1);
+    pixel(context, '#27313b', x + 6, y + 5, 2, 1);
     return;
   }
 
@@ -163,7 +169,6 @@ export function drawTile(context: PixelContext, tile: TileId, tileX: number, til
     pixel(context, '#e8bd6c', x + 8, y + 8, 6, 1);
     pixel(context, '#a87343', x + 3, y + 12, 5, 1);
     tileNoise(context, tileX, tileY, ['#e4b96b', '#b88045', '#f4d78a', '#c9934d'], seed, 6);
-    tileEdge(context, x, y, '#9e6f40', '#b78349');
     return;
   }
 
@@ -174,7 +179,6 @@ export function drawTile(context: PixelContext, tile: TileId, tileX: number, til
     pixel(context, '#c5844e', x + 5, y + 8, 9, 2);
     pixel(context, '#74493c', x + 2, y + 12, 8, 2);
     tileNoise(context, tileX, tileY, ['#8e5b42', '#d69a5b', '#ad7048'], seed, 5);
-    tileEdge(context, x, y, '#6b443b', '#895842');
     return;
   }
 
@@ -186,7 +190,6 @@ export function drawTile(context: PixelContext, tile: TileId, tileX: number, til
     pixel(context, '#b5d6da', x + 9, y + 10, 5, 3);
     pixel(context, '#537f91', x + 5, y + 14, 8, 2);
     tileNoise(context, tileX, tileY, ['#f0fff4', '#75a9b7', '#b0d9da', '#6c98a8'], seed, 5);
-    tileEdge(context, x, y, '#466f83', '#6d99a8');
     return;
   }
 
@@ -198,7 +201,6 @@ export function drawTile(context: PixelContext, tile: TileId, tileX: number, til
     pixel(context, '#d9fff0', x + 7, y + 10, 4, 1);
     pixel(context, '#6aa6ba', x + 7, y + 4, 2, 2);
     pixel(context, '#294e75', x + 13, y + 8, 2, 5);
-    tileEdge(context, x, y, '#274d70', '#3f7292');
     return;
   }
 
@@ -211,7 +213,6 @@ export function drawTile(context: PixelContext, tile: TileId, tileX: number, til
     pixel(context, '#307d91', x + 10, y + 7, 3, 6);
     pixel(context, '#d8fff4', x + 7, y + 2, 1, 3);
     pixel(context, '#7cead3', x + 4, y + 5, 1, 3);
-    tileEdge(context, x, y, '#1e3149', '#2a4861');
     return;
   }
 
@@ -224,14 +225,104 @@ export function drawTile(context: PixelContext, tile: TileId, tileX: number, til
   }
 }
 
+type MaterialGroup = 'earth' | 'stone' | 'sand' | 'snow' | 'ice' | 'crystal' | 'bedrock' | 'none';
+
+function materialGroup(tile: TileId): MaterialGroup {
+  if (tile === TileId.MeadowGrass || tile === TileId.Soil) return 'earth';
+  if (tile === TileId.Stone) return 'stone';
+  if (tile === TileId.Sand || tile === TileId.Sandstone) return 'sand';
+  if (tile === TileId.Snow) return 'snow';
+  if (tile === TileId.Ice) return 'ice';
+  if (tile === TileId.Crystal) return 'crystal';
+  if (tile === TileId.Bedrock) return 'bedrock';
+  return 'none';
+}
+
+function connectedDetailColor(group: MaterialGroup): string {
+  if (group === 'earth') return '#704b3a';
+  if (group === 'stone') return '#424d58';
+  if (group === 'sand') return '#be894b';
+  if (group === 'snow') return '#a9d2d3';
+  if (group === 'ice') return '#4c7e9b';
+  if (group === 'crystal') return '#397d8e';
+  return '#30394d';
+}
+
+function drawConnectedTerrainTexture(context: PixelContext, world: WorldData): void {
+  for (let y = 0; y < WORLD_HEIGHT; y += 1) {
+    for (let x = 0; x < WORLD_WIDTH; x += 1) {
+      const current = world.tiles[y * WORLD_WIDTH + x] as TileId;
+      const currentGroup = materialGroup(current);
+      if (currentGroup === 'none') continue;
+
+      const right = x + 1 < WORLD_WIDTH ? world.tiles[y * WORLD_WIDTH + x + 1] as TileId : TileId.Air;
+      if (materialGroup(right) === currentGroup && hash(x, y, world.seed + 1750) > 0.45) {
+        const detail = connectedDetailColor(currentGroup);
+        const detailY = y * TILE_SIZE + 4 + Math.floor(hash(x, y, world.seed + 1751) * 10);
+        pixel(context, detail, (x + 1) * TILE_SIZE - 2, detailY, 4, 1);
+      }
+
+      const below = y + 1 < WORLD_HEIGHT ? world.tiles[(y + 1) * WORLD_WIDTH + x] as TileId : TileId.Air;
+      if (materialGroup(below) === currentGroup && hash(x, y, world.seed + 1752) > 0.57) {
+        const detail = connectedDetailColor(currentGroup);
+        const detailX = x * TILE_SIZE + 3 + Math.floor(hash(x, y, world.seed + 1753) * 9);
+        pixel(context, detail, detailX, (y + 1) * TILE_SIZE - 2, 3, 3);
+      }
+    }
+  }
+}
+
+function contourHighlight(tile: TileId): string {
+  if (tile === TileId.Sand || tile === TileId.Sandstone) return '#edc273';
+  if (tile === TileId.Snow) return '#f1fff5';
+  if (tile === TileId.Ice) return '#9edbd7';
+  if (tile === TileId.Stone) return '#74808a';
+  return '#96664a';
+}
+
+function contourShadow(tile: TileId): string {
+  if (tile === TileId.Sand || tile === TileId.Sandstone) return '#92633f';
+  if (tile === TileId.Snow || tile === TileId.Ice) return '#3b6680';
+  if (tile === TileId.Stone) return '#2b3541';
+  return '#3c2d30';
+}
+
+function drawTerrainContours(context: PixelContext, world: WorldData): void {
+  for (let y = 0; y < WORLD_HEIGHT; y += 1) {
+    for (let x = 0; x < WORLD_WIDTH; x += 1) {
+      const tile = world.tiles[y * WORLD_WIDTH + x] as TileId;
+      if (tile === TileId.Air) continue;
+      const above = y > 0 ? world.tiles[(y - 1) * WORLD_WIDTH + x] as TileId : TileId.Air;
+      const below = y + 1 < WORLD_HEIGHT ? world.tiles[(y + 1) * WORLD_WIDTH + x] as TileId : TileId.Bedrock;
+      const left = x > 0 ? world.tiles[y * WORLD_WIDTH + x - 1] as TileId : TileId.Bedrock;
+      const right = x + 1 < WORLD_WIDTH ? world.tiles[y * WORLD_WIDTH + x + 1] as TileId : TileId.Bedrock;
+      const pixelX = x * TILE_SIZE;
+      const pixelY = y * TILE_SIZE;
+
+      if (above === TileId.Air && tile !== TileId.MeadowGrass) {
+        pixel(context, contourHighlight(tile), pixelX + 1, pixelY, TILE_SIZE - 2, 1);
+      }
+      if (below === TileId.Air) {
+        pixel(context, contourShadow(tile), pixelX + 2, pixelY + TILE_SIZE - 1, TILE_SIZE - 4, 1);
+      }
+      if (left === TileId.Air) pixel(context, contourShadow(tile), pixelX, pixelY + 3, 1, TILE_SIZE - 6);
+      if (right === TileId.Air) pixel(context, contourShadow(tile), pixelX + TILE_SIZE - 1, pixelY + 3, 1, TILE_SIZE - 6);
+    }
+  }
+}
+
 export function drawWorld(context: PixelContext, world: WorldData): void {
   context.clearRect(0, 0, WORLD_PIXEL_WIDTH, WORLD_PIXEL_HEIGHT);
   for (let y = 0; y < WORLD_HEIGHT; y += 1) {
     for (let x = 0; x < WORLD_WIDTH; x += 1) {
       const tile = world.tiles[y * WORLD_WIDTH + x] as TileId;
-      if (tile !== TileId.Air) drawTile(context, tile, x, y, world.seed);
+      if (tile === TileId.Air) continue;
+      const above = y > 0 ? world.tiles[(y - 1) * WORLD_WIDTH + x] as TileId : TileId.Air;
+      drawTile(context, tile, x, y, world.seed, { topExposed: above === TileId.Air });
     }
   }
+  drawConnectedTerrainTexture(context, world);
+  drawTerrainContours(context, world);
 }
 
 function skyColor(colors: string[], row: number, totalRows: number): string {
