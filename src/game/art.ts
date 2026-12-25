@@ -25,7 +25,9 @@ const palette = {
     skyBottom: '#bbcbd0',
     mountainFar: '#a7add2',
     mountainNear: '#7d819c',
+    mountainShadow: '#70758f',
     mountainSnow: '#d8dced',
+    haze: 'rgba(210, 221, 226, 0.22)',
     forest: '#405663',
     forestLight: '#587377',
     undergroundTop: '#302d3b',
@@ -38,7 +40,9 @@ const palette = {
     skyBottom: '#e9c486',
     mountainFar: '#b37970',
     mountainNear: '#80565a',
+    mountainShadow: '#70484e',
     mountainSnow: '#e4c2ae',
+    haze: 'rgba(242, 211, 167, 0.18)',
     forest: '#6d5a4d',
     forestLight: '#957257',
     undergroundTop: '#3b2a2e',
@@ -51,7 +55,9 @@ const palette = {
     skyBottom: '#b4cbd2',
     mountainFar: '#a5b4dc',
     mountainNear: '#667a9e',
+    mountainShadow: '#516584',
     mountainSnow: '#e6f1f1',
+    haze: 'rgba(213, 237, 240, 0.2)',
     forest: '#3e596e',
     forestLight: '#66869a',
     undergroundTop: '#28334d',
@@ -104,9 +110,89 @@ export function createCanvasTexture(
   return { canvas, context, texture };
 }
 
+type MaterialGroup = 'earth' | 'stone' | 'sand' | 'snow' | 'ice' | 'crystal' | 'bedrock' | 'none';
+
 type TileDrawOptions = {
   topExposed?: boolean;
 };
+
+function materialGroup(tile: TileId): MaterialGroup {
+  if (tile === TileId.MeadowGrass || tile === TileId.Soil) return 'earth';
+  if (tile === TileId.Stone) return 'stone';
+  if (tile === TileId.Sand || tile === TileId.Sandstone) return 'sand';
+  if (tile === TileId.Snow) return 'snow';
+  if (tile === TileId.Ice) return 'ice';
+  if (tile === TileId.Crystal) return 'crystal';
+  if (tile === TileId.Bedrock) return 'bedrock';
+  return 'none';
+}
+
+function materialBase(group: MaterialGroup): string {
+  if (group === 'earth') return '#684838';
+  if (group === 'stone') return '#505963';
+  if (group === 'sand') return '#d0a05a';
+  if (group === 'snow') return '#8ebcc7';
+  if (group === 'ice') return '#568aa6';
+  if (group === 'crystal') return '#30475e';
+  return '#20283a';
+}
+
+function materialShade(group: MaterialGroup): string {
+  if (group === 'earth') return '#543a32';
+  if (group === 'stone') return '#3b4651';
+  if (group === 'sand') return '#b98245';
+  if (group === 'snow') return '#6f9eac';
+  if (group === 'ice') return '#3c6f8d';
+  if (group === 'crystal') return '#25394f';
+  return '#151b2a';
+}
+
+function materialLight(group: MaterialGroup): string {
+  if (group === 'earth') return '#8c6045';
+  if (group === 'stone') return '#707a82';
+  if (group === 'sand') return '#e5b96b';
+  if (group === 'snow') return '#d8f0e9';
+  if (group === 'ice') return '#8fcbd0';
+  if (group === 'crystal') return '#5b8490';
+  return '#46506a';
+}
+
+function drawTerrainMass(context: PixelContext, world: WorldData): void {
+  // Paint long material runs first. The run is the visual unit, not an individual tile;
+  // this is what keeps the ground reading as a continuous Minecraft-like mass.
+  for (let y = 0; y < WORLD_HEIGHT; y += 1) {
+    let x = 0;
+    while (x < WORLD_WIDTH) {
+      const first = world.tiles[y * WORLD_WIDTH + x] as TileId;
+      const group = materialGroup(first);
+      if (group === 'none') {
+        x += 1;
+        continue;
+      }
+
+      const start = x;
+      while (x < WORLD_WIDTH && materialGroup(world.tiles[y * WORLD_WIDTH + x] as TileId) === group) x += 1;
+      const end = x;
+      const pixelX = start * TILE_SIZE;
+      const pixelY = y * TILE_SIZE;
+      const runWidth = (end - start) * TILE_SIZE;
+      pixel(context, materialBase(group), pixelX, pixelY, runWidth, TILE_SIZE);
+
+      const textureRoll = hash(start, y, world.seed + 1710);
+      if (textureRoll > 0.16) {
+        const bandY = pixelY + 4 + Math.floor(hash(start, y, world.seed + 1711) * 9);
+        const bandOffset = Math.floor(hash(start, y, world.seed + 1712) * 7);
+        const bandWidth = Math.min(runWidth - bandOffset, 8 + Math.floor(hash(start, y, world.seed + 1713) * 30));
+        pixel(context, materialShade(group), pixelX + bandOffset, bandY, Math.max(4, bandWidth), 1);
+      }
+      if (textureRoll > 0.5 && runWidth > 24) {
+        const patchX = pixelX + 8 + Math.floor(hash(start, y, world.seed + 1714) * Math.max(1, runWidth - 16));
+        const patchY = pixelY + 9 + Math.floor(hash(start, y, world.seed + 1715) * 5);
+        pixel(context, materialLight(group), patchX, patchY, 3 + Math.floor(hash(start, y, world.seed + 1716) * 5), 1);
+      }
+    }
+  }
+}
 
 export function drawTile(
   context: PixelContext,
@@ -120,132 +206,106 @@ export function drawTile(
   const y = tileY * TILE_SIZE;
   const topExposed = options.topExposed ?? true;
 
+  // drawTerrainMass owns the large fill. These marks are only material-specific details,
+  // so they can cross a tile boundary without producing a square outline.
   if (tile === TileId.MeadowGrass) {
-    // The turf is one continuous cap; no per-tile outline is painted around it.
-    pixel(context, '#674838', x, y, TILE_SIZE, TILE_SIZE);
-    pixel(context, '#80573e', x, y + 4, TILE_SIZE, 5);
-    pixel(context, '#593d33', x, y + 10, TILE_SIZE, 6);
     if (topExposed) {
-      pixel(context, '#2e5e43', x, y, TILE_SIZE, 2);
-      pixel(context, '#4d8d4d', x, y + 2, TILE_SIZE, 2);
-      pixel(context, '#72b35a', x + 1, y + 2, 5, 1);
-      pixel(context, '#8dca65', x + 8, y + 2, 4, 1);
-      pixel(context, '#3c7444', x + 14, y + 1, 2, 2);
-      pixel(context, '#a0d36d', x + 3, y, 1, 2);
-      pixel(context, '#a0d36d', x + 11, y, 1, 2);
+      pixel(context, '#2f6044', x + 1, y, 5, 1);
+      pixel(context, '#79b75b', x + 3, y, 1, 2);
+      pixel(context, '#3d7847', x + 10, y + 1, 3, 1);
     }
-    tileNoise(context, tileX, tileY, ['#503831', '#956648', '#704a38', '#3f7046'], seed, 8);
-    pixel(context, '#3b6d42', x + 1, y + 6, 2, 1);
-    pixel(context, '#a47650', x + 10, y + 8, 3, 1);
+    tileNoise(context, tileX, tileY, ['#553a31', '#8b5e43', '#704938'], seed, 4);
     return;
   }
 
   if (tile === TileId.Soil) {
-    pixel(context, '#674838', x, y, TILE_SIZE, TILE_SIZE);
-    pixel(context, '#80573f', x + 1, y + 1, 7, 2);
-    pixel(context, '#503831', x + 7, y + 5, 6, 2);
-    pixel(context, '#956648', x + 2, y + 10, 3, 1);
-    pixel(context, '#3f3030', x + 11, y + 12, 4, 2);
-    tileNoise(context, tileX, tileY, ['#513832', '#936246', '#754a37', '#a9704d'], seed, 7);
+    tileNoise(context, tileX, tileY, ['#503731', '#8b5c42', '#704836'], seed, 5);
+    pixel(context, '#9b6948', x + 2, y + 4, 3, 1);
     return;
   }
 
   if (tile === TileId.Stone) {
-    pixel(context, '#505963', x, y, TILE_SIZE, TILE_SIZE);
-    pixel(context, '#68727b', x + 1, y + 1, 6, 2);
-    pixel(context, '#3b454f', x + 8, y + 4, 6, 3);
-    pixel(context, '#6b757e', x + 2, y + 8, 4, 2);
-    pixel(context, '#303a46', x + 9, y + 11, 5, 2);
-    tileNoise(context, tileX, tileY, ['#3a4550', '#778188', '#46515a', '#2b3540'], seed, 6);
-    pixel(context, '#89928f', x + 4, y + 5, 2, 1);
-    pixel(context, '#27313b', x + 6, y + 5, 2, 1);
+    tileNoise(context, tileX, tileY, ['#3a4550', '#727c83', '#46515a'], seed, 4);
+    pixel(context, '#7d878b', x + 3, y + 3, 4, 1);
+    pixel(context, '#2f3944', x + 7, y + 4, 2, 1);
+    pixel(context, '#2f3944', x + 8, y + 5, 1, 2);
+    pixel(context, '#747e82', x + 10, y + 11, 3, 1);
     return;
   }
 
   if (tile === TileId.Sand) {
-    pixel(context, '#d3a35b', x, y, TILE_SIZE, TILE_SIZE);
-    pixel(context, '#f0cc7a', x, y, TILE_SIZE, 3);
-    pixel(context, '#bd8648', x + 1, y + 6, 5, 1);
-    pixel(context, '#e8bd6c', x + 8, y + 8, 6, 1);
-    pixel(context, '#a87343', x + 3, y + 12, 5, 1);
-    tileNoise(context, tileX, tileY, ['#e4b96b', '#b88045', '#f4d78a', '#c9934d'], seed, 6);
+    tileNoise(context, tileX, tileY, ['#e0b364', '#bd8748', '#f1d080'], seed, 4);
+    pixel(context, '#f0cc7a', x + 2, y + 3, 5, 1);
+    pixel(context, '#ad7741', x + 10, y + 11, 3, 1);
     return;
   }
 
   if (tile === TileId.Sandstone) {
-    pixel(context, '#a86f48', x, y, TILE_SIZE, TILE_SIZE);
-    pixel(context, '#cc8d53', x + 1, y + 1, 14, 2);
-    pixel(context, '#83523e', x + 1, y + 5, 14, 2);
-    pixel(context, '#c5844e', x + 5, y + 8, 9, 2);
-    pixel(context, '#74493c', x + 2, y + 12, 8, 2);
-    tileNoise(context, tileX, tileY, ['#8e5b42', '#d69a5b', '#ad7048'], seed, 5);
+    tileNoise(context, tileX, tileY, ['#8d5b42', '#cb8950', '#a66b45'], seed, 4);
+    pixel(context, '#d29759', x + 2, y + 2, 7, 1);
+    pixel(context, '#75483b', x + 5, y + 8, 5, 1);
     return;
   }
 
   if (tile === TileId.Snow) {
-    pixel(context, '#8ebcc7', x, y, TILE_SIZE, TILE_SIZE);
-    pixel(context, '#e4f7ee', x, y, TILE_SIZE, 3);
-    pixel(context, '#c3e4e1', x + 1, y + 3, 13, 3);
-    pixel(context, '#729da9', x + 2, y + 8, 5, 2);
-    pixel(context, '#b5d6da', x + 9, y + 10, 5, 3);
-    pixel(context, '#537f91', x + 5, y + 14, 8, 2);
-    tileNoise(context, tileX, tileY, ['#f0fff4', '#75a9b7', '#b0d9da', '#6c98a8'], seed, 5);
+    tileNoise(context, tileX, tileY, ['#effff4', '#75a9b7', '#b5dadd'], seed, 4);
+    pixel(context, '#e9fff2', x + 2, y + 3, 5, 1);
+    pixel(context, '#628e9f', x + 10, y + 11, 3, 1);
     return;
   }
 
   if (tile === TileId.Ice) {
-    pixel(context, '#568aa6', x, y, TILE_SIZE, TILE_SIZE);
-    pixel(context, '#86c4cd', x + 1, y + 1, 4, 13);
-    pixel(context, '#b8e7dc', x + 5, y + 2, 2, 9);
-    pixel(context, '#3b6f8e', x + 10, y + 1, 3, 14);
-    pixel(context, '#d9fff0', x + 7, y + 10, 4, 1);
-    pixel(context, '#6aa6ba', x + 7, y + 4, 2, 2);
-    pixel(context, '#294e75', x + 13, y + 8, 2, 5);
+    tileNoise(context, tileX, tileY, ['#82c1cb', '#3d718e', '#b3e1da'], seed, 4);
+    pixel(context, '#d5f6e8', x + 5, y + 3, 2, 7);
+    pixel(context, '#315f80', x + 12, y + 7, 2, 5);
     return;
   }
 
   if (tile === TileId.Crystal) {
-    pixel(context, '#2c4058', x, y, TILE_SIZE, TILE_SIZE);
-    pixel(context, '#486477', x + 1, y + 1, 14, 14);
-    pixel(context, '#3a536b', x + 2, y + 11, 11, 3);
-    pixel(context, '#4bd1ba', x + 4, y + 5, 3, 8);
-    pixel(context, '#a9fff0', x + 7, y + 2, 2, 10);
-    pixel(context, '#307d91', x + 10, y + 7, 3, 6);
-    pixel(context, '#d8fff4', x + 7, y + 2, 1, 3);
-    pixel(context, '#7cead3', x + 4, y + 5, 1, 3);
+    pixel(context, '#55d3c0', x + 4, y + 5, 3, 8);
+    pixel(context, '#aafff0', x + 7, y + 2, 2, 10);
+    pixel(context, '#327e93', x + 10, y + 7, 3, 6);
+    pixel(context, '#ddfff5', x + 7, y + 2, 1, 3);
     return;
   }
 
   if (tile === TileId.Bedrock) {
-    pixel(context, '#20283a', x, y, TILE_SIZE, TILE_SIZE);
-    pixel(context, '#3c465c', x + 1, y + 1, 5, 3);
-    pixel(context, '#151b2a', x + 8, y + 8, 6, 4);
-    pixel(context, '#535c70', x + 2, y + 11, 4, 2);
     tileNoise(context, tileX, tileY, ['#111725', '#46506a', '#29344a'], seed, 5);
+    pixel(context, '#596278', x + 2, y + 2, 4, 2);
   }
 }
 
-type MaterialGroup = 'earth' | 'stone' | 'sand' | 'snow' | 'ice' | 'crystal' | 'bedrock' | 'none';
+function drawSurfaceRibbons(context: PixelContext, world: WorldData): void {
+  for (let y = 0; y < WORLD_HEIGHT; y += 1) {
+    for (let x = 0; x < WORLD_WIDTH; x += 1) {
+      const tile = world.tiles[y * WORLD_WIDTH + x] as TileId;
+      if (tile === TileId.Air) continue;
+      const above = y > 0 ? world.tiles[(y - 1) * WORLD_WIDTH + x] as TileId : TileId.Air;
+      if (above !== TileId.Air) continue;
 
-function materialGroup(tile: TileId): MaterialGroup {
-  if (tile === TileId.MeadowGrass || tile === TileId.Soil) return 'earth';
-  if (tile === TileId.Stone) return 'stone';
-  if (tile === TileId.Sand || tile === TileId.Sandstone) return 'sand';
-  if (tile === TileId.Snow) return 'snow';
-  if (tile === TileId.Ice) return 'ice';
-  if (tile === TileId.Crystal) return 'crystal';
-  if (tile === TileId.Bedrock) return 'bedrock';
-  return 'none';
-}
-
-function connectedDetailColor(group: MaterialGroup): string {
-  if (group === 'earth') return '#704b3a';
-  if (group === 'stone') return '#424d58';
-  if (group === 'sand') return '#be894b';
-  if (group === 'snow') return '#a9d2d3';
-  if (group === 'ice') return '#4c7e9b';
-  if (group === 'crystal') return '#397d8e';
-  return '#30394d';
+      const pixelX = x * TILE_SIZE;
+      const pixelY = y * TILE_SIZE;
+      if (tile === TileId.MeadowGrass) {
+        pixel(context, '#2d5d42', pixelX, pixelY, TILE_SIZE, 1);
+        pixel(context, '#4d8f4b', pixelX, pixelY + 1, TILE_SIZE, 2);
+        for (let localX = 0; localX < TILE_SIZE; localX += 1) {
+          const globalX = pixelX + localX;
+          const tuft = hash(globalX, y, world.seed + 1810) > 0.76;
+          if (tuft) pixel(context, '#8bc865', globalX, pixelY, 1, 1);
+        }
+      } else if (tile === TileId.Sand || tile === TileId.Sandstone) {
+        pixel(context, '#e9bf70', pixelX, pixelY, TILE_SIZE, 2);
+        pixel(context, '#bc8445', pixelX + 1, pixelY + 2, TILE_SIZE - 2, 1);
+      } else if (tile === TileId.Snow) {
+        pixel(context, '#effff4', pixelX, pixelY, TILE_SIZE, 2);
+        pixel(context, '#c3e4e1', pixelX, pixelY + 2, TILE_SIZE, 1);
+      } else if (tile === TileId.Ice) {
+        pixel(context, '#a7dcd7', pixelX, pixelY, TILE_SIZE, 1);
+      } else if (tile !== TileId.Bedrock) {
+        pixel(context, materialLight(materialGroup(tile)), pixelX + 1, pixelY, TILE_SIZE - 2, 1);
+      }
+    }
+  }
 }
 
 function drawConnectedTerrainTexture(context: PixelContext, world: WorldData): void {
@@ -256,15 +316,15 @@ function drawConnectedTerrainTexture(context: PixelContext, world: WorldData): v
       if (currentGroup === 'none') continue;
 
       const right = x + 1 < WORLD_WIDTH ? world.tiles[y * WORLD_WIDTH + x + 1] as TileId : TileId.Air;
-      if (materialGroup(right) === currentGroup && hash(x, y, world.seed + 1750) > 0.45) {
-        const detail = connectedDetailColor(currentGroup);
+      if (materialGroup(right) === currentGroup && hash(x, y, world.seed + 1750) > 0.52) {
+        const detail = materialShade(currentGroup);
         const detailY = y * TILE_SIZE + 4 + Math.floor(hash(x, y, world.seed + 1751) * 10);
         pixel(context, detail, (x + 1) * TILE_SIZE - 2, detailY, 4, 1);
       }
 
       const below = y + 1 < WORLD_HEIGHT ? world.tiles[(y + 1) * WORLD_WIDTH + x] as TileId : TileId.Air;
-      if (materialGroup(below) === currentGroup && hash(x, y, world.seed + 1752) > 0.57) {
-        const detail = connectedDetailColor(currentGroup);
+      if (materialGroup(below) === currentGroup && hash(x, y, world.seed + 1752) > 0.62) {
+        const detail = materialShade(currentGroup);
         const detailX = x * TILE_SIZE + 3 + Math.floor(hash(x, y, world.seed + 1753) * 9);
         pixel(context, detail, detailX, (y + 1) * TILE_SIZE - 2, 3, 3);
       }
@@ -313,6 +373,7 @@ function drawTerrainContours(context: PixelContext, world: WorldData): void {
 
 export function drawWorld(context: PixelContext, world: WorldData): void {
   context.clearRect(0, 0, WORLD_PIXEL_WIDTH, WORLD_PIXEL_HEIGHT);
+  drawTerrainMass(context, world);
   for (let y = 0; y < WORLD_HEIGHT; y += 1) {
     for (let x = 0; x < WORLD_WIDTH; x += 1) {
       const tile = world.tiles[y * WORLD_WIDTH + x] as TileId;
@@ -321,6 +382,7 @@ export function drawWorld(context: PixelContext, world: WorldData): void {
       drawTile(context, tile, x, y, world.seed, { topExposed: above === TileId.Air });
     }
   }
+  drawSurfaceRibbons(context, world);
   drawConnectedTerrainTexture(context, world);
   drawTerrainContours(context, world);
 }
@@ -346,6 +408,7 @@ function drawPixelMountain(
   width: number,
   height: number,
   bodyColor: string,
+  shadowColor: string,
   snowColor: string | undefined,
   seed: number,
 ): void {
@@ -361,6 +424,17 @@ function drawPixelMountain(
   context.lineTo(peakX, peakY);
   context.lineTo(rightShoulder, baseY - Math.round(height * 0.5));
   context.lineTo(x + width, baseY);
+  context.closePath();
+  context.fill();
+
+  // Two broad facets give the distant silhouettes the hand-painted pixel depth seen
+  // in classic exploration backgrounds instead of a single flat polygon.
+  context.fillStyle = shadowColor;
+  context.beginPath();
+  context.moveTo(x, baseY);
+  context.lineTo(leftShoulder, baseY - Math.round(height * 0.42));
+  context.lineTo(peakX, peakY);
+  context.lineTo(peakX - Math.round(width * 0.07), baseY);
   context.closePath();
   context.fill();
 
@@ -386,6 +460,7 @@ function drawMountainRange(
   width: number,
   baseY: number,
   bodyColor: string,
+  shadowColor: string,
   snowColor: string | undefined,
   seed: number,
   scale = 1,
@@ -394,7 +469,17 @@ function drawMountainRange(
   for (let x = startX - step; x < startX + width + step; x += step) {
     const mountainWidth = Math.round((90 + hash(x, baseY, seed + 1) * 80) * scale);
     const mountainHeight = Math.round((34 + hash(x, baseY, seed + 2) * 58) * scale);
-    drawPixelMountain(context, x, baseY + Math.round(hash(x, baseY, seed + 3) * 10), mountainWidth, mountainHeight, bodyColor, snowColor, seed);
+    drawPixelMountain(
+      context,
+      x,
+      baseY + Math.round(hash(x, baseY, seed + 3) * 10),
+      mountainWidth,
+      mountainHeight,
+      bodyColor,
+      shadowColor,
+      snowColor,
+      seed,
+    );
   }
 }
 
@@ -480,6 +565,7 @@ export function drawBackground(context: PixelContext, world: WorldData): void {
       segmentWidth + 36,
       mountainBase,
       colors.mountainFar,
+      colors.mountainShadow,
       segment.biome === Biome.Sunscorch ? undefined : colors.mountainSnow,
       world.seed + segment.start,
       1.2,
@@ -490,12 +576,15 @@ export function drawBackground(context: PixelContext, world: WorldData): void {
       segmentWidth + 28,
       mountainBase + 24,
       colors.mountainNear,
+      colors.mountainShadow,
       segment.biome === Biome.Frostveil ? colors.mountainSnow : undefined,
       world.seed + segment.start + 77,
       0.9,
     );
 
     const forestY = mountainBase + 43;
+    context.fillStyle = colors.haze;
+    context.fillRect(segmentX, mountainBase + 25, segmentWidth, 8);
     if (segment.biome === Biome.Sunscorch) {
       drawDesertShrubs(context, segmentX, segmentWidth, forestY, colors, world.seed + segment.start + 400);
     } else {
