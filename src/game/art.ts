@@ -20,13 +20,14 @@ export interface CanvasTextureBundle {
 // while using its own palettes, silhouettes and signal-teal accent.
 const palette = {
   verdant: {
-    skyTop: '#505bd3',
-    skyMid: '#7f8cda',
-    skyBottom: '#bbcbd0',
-    mountainFar: '#a7add2',
-    mountainNear: '#7d819c',
-    mountainShadow: '#70758f',
-    mountainSnow: '#d8dced',
+    skyTop: '#5a5fc7',
+    skyMid: '#a08bc1',
+    skyBottom: '#f0bca8',
+    mountainFar: '#a9b0d5',
+    mountainNear: '#777d9e',
+    mountainShadow: '#596582',
+    mountainLight: '#c3c9df',
+    mountainSnow: '#eef3e6',
     haze: 'rgba(210, 221, 226, 0.22)',
     forest: '#405663',
     forestLight: '#587377',
@@ -35,13 +36,14 @@ const palette = {
     undergroundDeep: '#10121c',
   },
   sunscorch: {
-    skyTop: '#d06d5e',
-    skyMid: '#e09b6d',
-    skyBottom: '#e9c486',
-    mountainFar: '#b37970',
-    mountainNear: '#80565a',
-    mountainShadow: '#70484e',
-    mountainSnow: '#e4c2ae',
+    skyTop: '#7659a6',
+    skyMid: '#d58c92',
+    skyBottom: '#f0c27e',
+    mountainFar: '#b77b79',
+    mountainNear: '#80555e',
+    mountainShadow: '#67434f',
+    mountainLight: '#d6a1a0',
+    mountainSnow: '#f1ddc2',
     haze: 'rgba(242, 211, 167, 0.18)',
     forest: '#6d5a4d',
     forestLight: '#957257',
@@ -50,13 +52,14 @@ const palette = {
     undergroundDeep: '#15121c',
   },
   frostveil: {
-    skyTop: '#465db3',
-    skyMid: '#7187c2',
-    skyBottom: '#b4cbd2',
-    mountainFar: '#a5b4dc',
-    mountainNear: '#667a9e',
-    mountainShadow: '#516584',
-    mountainSnow: '#e6f1f1',
+    skyTop: '#536cba',
+    skyMid: '#91a1cf',
+    skyBottom: '#cbdedb',
+    mountainFar: '#a5b8de',
+    mountainNear: '#657b9f',
+    mountainShadow: '#506487',
+    mountainLight: '#c4d9e8',
+    mountainSnow: '#eff7ef',
     haze: 'rgba(213, 237, 240, 0.2)',
     forest: '#3e596e',
     forestLight: '#66869a',
@@ -67,6 +70,8 @@ const palette = {
 };
 
 type PixelContext = CanvasRenderingContext2D;
+
+const BACKGROUND_SCALE = 4;
 
 type BackgroundPalette = (typeof palette)[keyof typeof palette];
 
@@ -387,18 +392,43 @@ export function drawWorld(context: PixelContext, world: WorldData): void {
   drawTerrainContours(context, world);
 }
 
-function skyColor(colors: string[], row: number, totalRows: number): string {
-  const amount = row / Math.max(1, totalRows - 1);
-  if (amount < 0.38) return colors[0];
-  if (amount < 0.72) return colors[1];
-  return colors[2];
+function blendHex(first: string, second: string, amount: number): string {
+  const parse = (value: string): [number, number, number] => [
+    Number.parseInt(value.slice(1, 3), 16),
+    Number.parseInt(value.slice(3, 5), 16),
+    Number.parseInt(value.slice(5, 7), 16),
+  ];
+  const a = parse(first);
+  const b = parse(second);
+  const mix = (index: number): number => Math.round(a[index] + (b[index] - a[index]) * amount);
+  return `rgb(${mix(0)}, ${mix(1)}, ${mix(2)})`;
+}
+
+function drawSkyGradient(context: PixelContext, x: number, width: number, horizon: number, colors: BackgroundPalette): void {
+  const gradient = context.createLinearGradient(0, 0, 0, Math.max(1, horizon));
+  gradient.addColorStop(0, colors.skyTop);
+  gradient.addColorStop(0.52, colors.skyMid);
+  gradient.addColorStop(1, colors.skyBottom);
+  context.fillStyle = gradient;
+  context.fillRect(x, 0, width, WORLD_HEIGHT * BACKGROUND_SCALE);
+
+  // A few broad pixel bands keep the gradient from feeling like a flat web-game backdrop.
+  const glowStart = Math.round(horizon * 0.62);
+  for (let row = glowStart; row < horizon; row += 8) {
+    const amount = (row - glowStart) / Math.max(1, horizon - glowStart);
+    context.fillStyle = blendHex(colors.skyMid, colors.skyBottom, amount * 0.55);
+    context.fillRect(x, row, width, 4);
+  }
 }
 
 function drawCloud(context: PixelContext, x: number, y: number, color: string, scale: number): void {
-  pixel(context, color, x, y + scale, 12 * scale, 2 * scale);
-  pixel(context, color, x + 3 * scale, y, 7 * scale, 5 * scale);
-  pixel(context, color, x + 8 * scale, y + 2 * scale, 9 * scale, 3 * scale);
-  pixel(context, color, x + 15 * scale, y + scale, 8 * scale, 4 * scale);
+  const shadow = color.replace(/rgba\(([^)]+),\s*([0-9.]+)\)/, 'rgba($1, 0.18)');
+  pixel(context, shadow, x, y + 7 * scale, 31 * scale, 4 * scale);
+  pixel(context, color, x + 3 * scale, y + 3 * scale, 10 * scale, 7 * scale);
+  pixel(context, color, x + 10 * scale, y, 13 * scale, 10 * scale);
+  pixel(context, color, x + 20 * scale, y + 4 * scale, 12 * scale, 7 * scale);
+  pixel(context, color, x + 27 * scale, y + 7 * scale, 9 * scale, 4 * scale);
+  pixel(context, color, x + 6 * scale, y + 2 * scale, 5 * scale, 3 * scale);
 }
 
 function drawPixelMountain(
@@ -409,6 +439,7 @@ function drawPixelMountain(
   height: number,
   bodyColor: string,
   shadowColor: string,
+  lightColor: string,
   snowColor: string | undefined,
   seed: number,
 ): void {
@@ -427,8 +458,6 @@ function drawPixelMountain(
   context.closePath();
   context.fill();
 
-  // Two broad facets give the distant silhouettes the hand-painted pixel depth seen
-  // in classic exploration backgrounds instead of a single flat polygon.
   context.fillStyle = shadowColor;
   context.beginPath();
   context.moveTo(x, baseY);
@@ -438,17 +467,35 @@ function drawPixelMountain(
   context.closePath();
   context.fill();
 
+  context.fillStyle = lightColor;
+  context.beginPath();
+  context.moveTo(peakX, peakY);
+  context.lineTo(rightShoulder, baseY - Math.round(height * 0.5));
+  context.lineTo(x + width, baseY);
+  context.lineTo(peakX + Math.round(width * 0.08), baseY);
+  context.closePath();
+  context.fill();
+
   if (snowColor) {
-    const capWidth = Math.max(10, Math.round(width * 0.28));
+    const capWidth = Math.max(16, Math.round(width * 0.3));
     const capLeft = peakX - Math.round(capWidth * 0.46);
     context.fillStyle = snowColor;
     context.beginPath();
-    context.moveTo(capLeft, peakY + Math.round(height * 0.17));
+    context.moveTo(capLeft, peakY + Math.round(height * 0.18));
     context.lineTo(peakX, peakY);
-    context.lineTo(peakX + Math.round(capWidth * 0.48), peakY + Math.round(height * 0.2));
-    context.lineTo(peakX + Math.round(capWidth * 0.26), peakY + Math.round(height * 0.15));
-    context.lineTo(peakX + Math.round(capWidth * 0.1), peakY + Math.round(height * 0.34));
-    context.lineTo(capLeft + Math.round(capWidth * 0.2), peakY + Math.round(height * 0.27));
+    context.lineTo(peakX + Math.round(capWidth * 0.48), peakY + Math.round(height * 0.21));
+    context.lineTo(peakX + Math.round(capWidth * 0.25), peakY + Math.round(height * 0.17));
+    context.lineTo(peakX + Math.round(capWidth * 0.1), peakY + Math.round(height * 0.37));
+    context.lineTo(capLeft + Math.round(capWidth * 0.2), peakY + Math.round(height * 0.29));
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = shadowColor;
+    context.beginPath();
+    context.moveTo(peakX, peakY);
+    context.lineTo(peakX + Math.round(capWidth * 0.48), peakY + Math.round(height * 0.21));
+    context.lineTo(peakX + Math.round(capWidth * 0.25), peakY + Math.round(height * 0.17));
+    context.lineTo(peakX + Math.round(capWidth * 0.1), peakY + Math.round(height * 0.37));
     context.closePath();
     context.fill();
   }
@@ -461,22 +508,24 @@ function drawMountainRange(
   baseY: number,
   bodyColor: string,
   shadowColor: string,
+  lightColor: string,
   snowColor: string | undefined,
   seed: number,
   scale = 1,
 ): void {
-  const step = Math.max(34, Math.round(82 * scale));
+  const step = Math.max(78, Math.round(170 * scale));
   for (let x = startX - step; x < startX + width + step; x += step) {
-    const mountainWidth = Math.round((90 + hash(x, baseY, seed + 1) * 80) * scale);
-    const mountainHeight = Math.round((34 + hash(x, baseY, seed + 2) * 58) * scale);
+    const mountainWidth = Math.round((175 + hash(x, baseY, seed + 1) * 150) * scale);
+    const mountainHeight = Math.round((78 + hash(x, baseY, seed + 2) * 130) * scale);
     drawPixelMountain(
       context,
       x,
-      baseY + Math.round(hash(x, baseY, seed + 3) * 10),
+      baseY + Math.round(hash(x, baseY, seed + 3) * 12),
       mountainWidth,
       mountainHeight,
       bodyColor,
       shadowColor,
+      lightColor,
       snowColor,
       seed,
     );
@@ -498,52 +547,57 @@ function drawPixelPine(context: PixelContext, x: number, groundY: number, scale:
   }
 }
 
-function drawForestLine(context: PixelContext, startX: number, width: number, groundY: number, colors: BackgroundPalette, seed: number): void {
+function drawForestLine(
+  context: PixelContext,
+  startX: number,
+  width: number,
+  groundY: number,
+  colors: BackgroundPalette,
+  seed: number,
+  scaleMultiplier: number,
+  foreground: boolean,
+): void {
+  const baseColor = foreground ? colors.forest : colors.forestLight;
+  const highlight = foreground ? colors.forestLight : colors.mountainLight;
   for (let index = 0, x = startX; x < startX + width; index += 1) {
-    const scale = 0.65 + hash(index, startX, seed) * 0.75;
-    const spacing = Math.max(8, Math.round(11 + hash(index, startX, seed + 1) * 12));
-    const y = groundY + Math.round(hash(index, startX, seed + 2) * 10);
-    drawPixelPine(context, x, y, scale, colors.forest, colors.forestLight);
+    const scale = (0.7 + hash(index, startX, seed) * 0.75) * scaleMultiplier;
+    const spacing = Math.max(10, Math.round((13 + hash(index, startX, seed + 1) * 18) * scaleMultiplier));
+    const y = groundY + Math.round(hash(index, startX, seed + 2) * 12);
+    drawPixelPine(context, x, y, scale, baseColor, highlight);
     x += spacing;
+  }
+}
+
+function drawDistantArchitecture(context: PixelContext, startX: number, width: number, groundY: number, colors: BackgroundPalette, seed: number): void {
+  for (let index = 0; index < 5; index += 1) {
+    const x = startX + Math.round(hash(index, startX, seed) * Math.max(1, width - 18));
+    const towerWidth = 4 + Math.floor(hash(index, startX, seed + 1) * 6);
+    const towerHeight = 26 + Math.floor(hash(index, startX, seed + 2) * 52);
+    const y = groundY - towerHeight;
+    pixel(context, colors.mountainShadow, x, y, towerWidth, towerHeight);
+    pixel(context, colors.mountainLight, x + 1, y + 3, 1, towerHeight - 6);
+    pixel(context, colors.mountainShadow, x - 2, y + 6, towerWidth + 4, 3);
+    pixel(context, colors.mountainShadow, x + 1, y - 5, Math.max(2, towerWidth - 2), 5);
+    if (index % 2 === 0) {
+      pixel(context, '#ffe3a2', x + 1, y + 12, 2, 2);
+      pixel(context, '#ffe3a2', x + towerWidth - 3, y + 25, 2, 2);
+    }
   }
 }
 
 function drawDesertShrubs(context: PixelContext, startX: number, width: number, groundY: number, colors: BackgroundPalette, seed: number): void {
   for (let index = 0, x = startX; x < startX + width; index += 1) {
-    const shrubWidth = 3 + Math.floor(hash(index, startX, seed) * 5);
-    pixel(context, colors.forest, x, groundY - 2, shrubWidth, 2);
-    pixel(context, colors.forestLight, x + 1, groundY - 4, Math.max(1, shrubWidth - 2), 2);
-    x += 12 + Math.floor(hash(index, startX, seed + 1) * 16);
+    const shrubWidth = 5 + Math.floor(hash(index, startX, seed) * 8);
+    pixel(context, colors.forest, x, groundY - 3, shrubWidth, 3);
+    pixel(context, colors.forestLight, x + 2, groundY - 7, Math.max(1, shrubWidth - 4), 4);
+    x += 18 + Math.floor(hash(index, startX, seed + 1) * 24);
   }
 }
 
 export function drawBackground(context: PixelContext, world: WorldData): void {
-  const width = WORLD_WIDTH * 2;
-  const height = WORLD_HEIGHT * 2;
+  const width = WORLD_WIDTH * BACKGROUND_SCALE;
+  const height = WORLD_HEIGHT * BACKGROUND_SCALE;
   context.clearRect(0, 0, width, height);
-
-  // Sky and a layered underground gradient are painted per world column, so caves reveal
-  // darkness that belongs to their biome instead of one flat global color.
-  for (let x = 0; x < WORLD_WIDTH; x += 1) {
-    const colors = palette[biomeAt(x)];
-    const columnX = x * 2;
-    const surfaceY = world.surface[x] * 2;
-    for (let y = 0; y < surfaceY; y += 4) {
-      context.fillStyle = skyColor([colors.skyTop, colors.skyMid, colors.skyBottom], y, Math.max(1, surfaceY));
-      context.fillRect(columnX, y, 2, 4);
-    }
-
-    for (let y = surfaceY; y < height; y += 4) {
-      const depth = y - surfaceY;
-      const color = depth < 16 ? colors.undergroundTop : depth < 90 ? colors.underground : colors.undergroundDeep;
-      context.fillStyle = color;
-      context.fillRect(columnX, y, 2, 4);
-    }
-
-    if (hash(x, 2, world.seed + 901) > 0.78) {
-      pixel(context, colors.undergroundTop, columnX, surfaceY + 10 + Math.floor(hash(x, 3, world.seed) * 30), 2, 2);
-    }
-  }
 
   const segments: Array<{ start: number; end: number; biome: Biome }> = [
     { start: 0, end: Math.floor(WORLD_WIDTH * 0.34), biome: Biome.Verdant },
@@ -553,63 +607,100 @@ export function drawBackground(context: PixelContext, world: WorldData): void {
 
   for (const segment of segments) {
     const colors = palette[segment.biome];
-    const segmentX = segment.start * 2;
-    const segmentWidth = (segment.end - segment.start) * 2;
+    const segmentX = segment.start * BACKGROUND_SCALE;
+    const segmentWidth = (segment.end - segment.start) * BACKGROUND_SCALE;
     const averageSurface = world.surface.slice(segment.start, segment.end).reduce((sum, value) => sum + value, 0) /
       Math.max(1, segment.end - segment.start);
-    const mountainBase = averageSurface * 2 - 20;
+    const averageSurfaceY = Math.round(averageSurface * BACKGROUND_SCALE);
+    drawSkyGradient(context, segmentX, segmentWidth, averageSurfaceY, colors);
+  }
 
-    drawMountainRange(
-      context,
-      segmentX - 18,
-      segmentWidth + 36,
-      mountainBase,
-      colors.mountainFar,
-      colors.mountainShadow,
-      segment.biome === Biome.Sunscorch ? undefined : colors.mountainSnow,
-      world.seed + segment.start,
-      1.2,
-    );
-    drawMountainRange(
-      context,
-      segmentX - 14,
-      segmentWidth + 28,
-      mountainBase + 24,
-      colors.mountainNear,
-      colors.mountainShadow,
-      segment.biome === Biome.Frostveil ? colors.mountainSnow : undefined,
-      world.seed + segment.start + 77,
-      0.9,
-    );
-
-    const forestY = mountainBase + 43;
-    context.fillStyle = colors.haze;
-    context.fillRect(segmentX, mountainBase + 25, segmentWidth, 8);
-    if (segment.biome === Biome.Sunscorch) {
-      drawDesertShrubs(context, segmentX, segmentWidth, forestY, colors, world.seed + segment.start + 400);
-    } else {
-      drawForestLine(context, segmentX - 4, segmentWidth + 8, forestY, colors, world.seed + segment.start + 300);
+  // The lower half belongs to the world beneath the surface. It is painted after the
+  // gradient so caves reveal depth rather than the same sky colour.
+  for (let x = 0; x < WORLD_WIDTH; x += 1) {
+    const colors = palette[biomeAt(x)];
+    const columnX = x * BACKGROUND_SCALE;
+    const surfaceY = world.surface[x] * BACKGROUND_SCALE;
+    for (let y = surfaceY; y < height; y += 4) {
+      const depth = y - surfaceY;
+      const color = depth < 24 ? colors.undergroundTop : depth < 150 ? colors.underground : colors.undergroundDeep;
+      context.fillStyle = color;
+      context.fillRect(columnX, y, BACKGROUND_SCALE, 4);
     }
-
-    const cloudColor = segment.biome === Biome.Sunscorch ? 'rgba(255, 230, 169, 0.22)' : 'rgba(241, 250, 255, 0.28)';
-    const cloudY = segment.biome === Biome.Frostveil ? 25 : 18;
-    drawCloud(context, segmentX + 26, cloudY, cloudColor, 1);
-    if (segment.biome !== Biome.Sunscorch) {
-      drawCloud(context, segmentX + segmentWidth - 60, cloudY + 28, cloudColor, 1);
+    if (hash(x, 2, world.seed + 901) > 0.78) {
+      pixel(context, colors.undergroundTop, columnX, surfaceY + 12 + Math.floor(hash(x, 3, world.seed) * 50), 2, 2);
     }
   }
 
-  // Sparse high-altitude pixels give the sky a hand-placed texture without becoming stars.
-  for (let index = 0; index < 28; index += 1) {
+  for (const segment of segments) {
+    const colors = palette[segment.biome];
+    const segmentX = segment.start * BACKGROUND_SCALE;
+    const segmentWidth = (segment.end - segment.start) * BACKGROUND_SCALE;
+    const averageSurface = world.surface.slice(segment.start, segment.end).reduce((sum, value) => sum + value, 0) /
+      Math.max(1, segment.end - segment.start);
+    const mountainBase = Math.round(averageSurface * BACKGROUND_SCALE - 45);
+
+    drawMountainRange(
+      context,
+      segmentX - 35,
+      segmentWidth + 70,
+      mountainBase,
+      colors.mountainFar,
+      colors.mountainShadow,
+      colors.mountainLight,
+      segment.biome === Biome.Sunscorch ? undefined : colors.mountainSnow,
+      world.seed + segment.start,
+      1,
+    );
+    drawMountainRange(
+      context,
+      segmentX - 28,
+      segmentWidth + 56,
+      mountainBase + 52,
+      colors.mountainNear,
+      colors.mountainShadow,
+      colors.mountainLight,
+      segment.biome === Biome.Frostveil ? colors.mountainSnow : undefined,
+      world.seed + segment.start + 77,
+      0.7,
+    );
+
+    const hazeY = mountainBase + 58;
+    context.fillStyle = colors.haze;
+    context.fillRect(segmentX, hazeY, segmentWidth, 22);
+
+    const architectureY = mountainBase + 102;
+    if (segment.biome !== Biome.Sunscorch) {
+      drawDistantArchitecture(context, segmentX + 30, segmentWidth - 60, architectureY, colors, world.seed + segment.start + 500);
+    }
+
+    const farForestY = mountainBase + 82;
+    const nearForestY = mountainBase + 116;
+    if (segment.biome === Biome.Sunscorch) {
+      drawDesertShrubs(context, segmentX, segmentWidth, nearForestY, colors, world.seed + segment.start + 400);
+    } else {
+      drawForestLine(context, segmentX - 8, segmentWidth + 16, farForestY, colors, world.seed + segment.start + 300, 0.8, false);
+      drawForestLine(context, segmentX - 8, segmentWidth + 16, nearForestY, colors, world.seed + segment.start + 350, 1.35, true);
+    }
+
+    const cloudColor = segment.biome === Biome.Sunscorch ? 'rgba(255, 237, 190, 0.34)' : 'rgba(246, 253, 244, 0.38)';
+    const cloudY = mountainBase - 26;
+    drawCloud(context, segmentX + 60, cloudY, cloudColor, 2);
+    drawCloud(context, segmentX + segmentWidth - 128, cloudY + 30, cloudColor, 1);
+    drawCloud(context, segmentX + segmentWidth * 0.46, Math.max(35, mountainBase - 118), cloudColor, 1);
+  }
+
+  // Small high-altitude glints break the flat gradient while leaving the scene readable.
+  for (let index = 0; index < 36; index += 1) {
     const x = Math.floor(hash(index * 13, 5, world.seed + 44) * width);
-    const y = Math.floor(hash(index * 29, 7, world.seed + 45) * 70) + 18;
-    const color = index % 2 === 0 ? 'rgba(239, 255, 251, 0.24)' : 'rgba(91, 226, 201, 0.18)';
-    pixel(context, color, x, y, index % 3 === 0 ? 3 : 2, 1);
+    const y = Math.floor(hash(index * 29, 7, world.seed + 45) * 180) + 24;
+    const color = index % 2 === 0 ? 'rgba(255, 245, 231, 0.24)' : 'rgba(122, 231, 211, 0.16)';
+    pixel(context, color, x, y, index % 3 === 0 ? 4 : 2, 1);
   }
 }
 
 export function createBackgroundTexture(scene: Phaser.Scene, world: WorldData): CanvasTextureBundle {
-  return createCanvasTexture(scene, 'background', WORLD_WIDTH * 2, WORLD_HEIGHT * 2, (context) => {
+  return createCanvasTexture(scene, 'background', WORLD_WIDTH * BACKGROUND_SCALE, WORLD_HEIGHT * BACKGROUND_SCALE, (context) => {
     drawBackground(context, world);
   });
 }
