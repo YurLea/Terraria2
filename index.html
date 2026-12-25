@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1020" />
+    <meta
+      name="description"
+      content="Terraforge — маленький пиксельный sandbox-прототип с процедурным миром."
+    />
+    <title>Terraforge — First World</title>
+  </head>
+  <body>
+    <main class="app-shell">
+      <div id="game" aria-label="Игровое поле"></div>
+
+      <section class="hud hud-top-left" aria-label="Состояние мира">
+        <div class="brand-row">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <div>
+            <p class="eyebrow">TERRAFORGE · PROTOTYPE 0.1</p>
+            <h1>First World</h1>
+          </div>
+        </div>
+        <div class="world-readout">
+          <span class="status-dot"></span>
+          <span id="biome-name">Луга</span>
+          <span class="readout-divider">/</span>
+          <span id="coordinates">x 000 · y 000</span>
+        </div>
+      </section>
+
+      <section class="hud hud-top-right" aria-label="Параметры генерации">
+        <p class="eyebrow">WORLD SEED</p>
+        <p class="seed-value" id="world-seed">941203</p>
+        <div class="micro-stats">
+          <span><b id="tile-count">0</b> блоков</span>
+          <span><b id="depth-readout">0</b> глубина</span>
+        </div>
+      </section>
+
+      <section class="hud hud-bottom-left help-card" aria-label="Управление">
+        <div class="help-line"><span class="keycap">A</span><span class="keycap">D</span><span>движение</span></div>
+        <div class="help-line"><span class="keycap wide">SPACE</span><span>прыжок</span></div>
+        <div class="help-line"><span class="mouse-dot left"></span><span>копать</span></div>
+        <div class="help-line"><span class="mouse-dot right"></span><span>строить</span></div>
+      </section>
+
+      <section class="hud toolbar" aria-label="Панель блоков">
+        <div class="toolbar-title">BUILD KIT</div>
+        <div class="slots">
+          <button class="slot active" data-slot="1" aria-label="Земля, клавиша 1">
+            <span class="slot-key">1</span><span class="block-swatch dirt-swatch"></span><span class="slot-name">земля</span>
+          </button>
+          <button class="slot" data-slot="2" aria-label="Песок, клавиша 2">
+            <span class="slot-key">2</span><span class="block-swatch sand-swatch"></span><span class="slot-name">песок</span>
+          </button>
+          <button class="slot" data-slot="3" aria-label="Снег, клавиша 3">
+            <span class="slot-key">3</span><span class="block-swatch snow-swatch"></span><span class="slot-name">снег</span>
+          </button>
+        </div>
+        <p class="toolbar-status" id="selected-block">выбрано: земля</p>
+      </section>
+
+      <div class="crosshair-note" id="action-note" role="status" aria-live="polite"></div>
+      <div class="vignette" aria-hidden="true"></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
