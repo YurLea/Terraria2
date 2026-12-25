@@ -25,11 +25,28 @@ export enum Biome {
   Frostveil = 'frostveil',
 }
 
+export type DecorationType =
+  | 'meadow-tree'
+  | 'frost-tree'
+  | 'sunscorch-cactus'
+  | 'meadow-grass'
+  | 'sunscorch-grass'
+  | 'frost-grass'
+  | 'crystal-cluster';
+
+export interface Decoration {
+  type: DecorationType;
+  tileX: number;
+  bottomTileY: number;
+  flipX?: boolean;
+}
+
 export interface WorldData {
   seed: number;
   tiles: Uint8Array;
   surface: number[];
   biomes: Biome[];
+  decorations: Decoration[];
 }
 
 export const BIOME_LABELS: Record<Biome, string> = {

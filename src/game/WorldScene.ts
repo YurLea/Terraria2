@@ -2,13 +2,13 @@ import Phaser from 'phaser';
 import {
   biomeAccent,
   createBackgroundTexture,
-  createPlayerTexture,
   createWorldTexture,
   drawTile,
 } from './art';
 import {
   BIOME_LABELS,
   Biome,
+  DecorationType,
   isInsideWorld,
   isSolid,
   TILE_LABELS,
@@ -70,6 +70,17 @@ export class WorldScene extends Phaser.Scene {
     super('world');
   }
 
+  preload(): void {
+    this.load.image('player', '/assets/sprites/player.png');
+    this.load.image('deco-meadow-tree', '/assets/sprites/tree-meadow.png');
+    this.load.image('deco-frost-tree', '/assets/sprites/tree-frost.png');
+    this.load.image('deco-sunscorch-cactus', '/assets/sprites/cactus.png');
+    this.load.image('deco-meadow-grass', '/assets/sprites/grass-meadow.png');
+    this.load.image('deco-sunscorch-grass', '/assets/sprites/grass-sunscorch.png');
+    this.load.image('deco-frost-grass', '/assets/sprites/grass-frost.png');
+    this.load.image('deco-crystal-cluster', '/assets/sprites/crystal-cluster.png');
+  }
+
   create(): void {
     this.world = generateWorld();
     this.actionNoteElement = document.getElementById('action-note') ?? undefined;
@@ -90,8 +101,8 @@ export class WorldScene extends Phaser.Scene {
     this.worldTexture = worldTexture.texture;
     this.worldContext = worldTexture.context;
     this.add.image(0, 0, this.worldTexture.key).setOrigin(0, 0).setDepth(0);
+    this.createDecorations();
 
-    createPlayerTexture(this);
     const spawn = findSpawn(this.world);
     this.player = this.add
       .image(spawn.x, spawn.y, 'player')
@@ -134,6 +145,31 @@ export class WorldScene extends Phaser.Scene {
     this.tileCountElement && (this.tileCountElement.textContent = String(countSolidTiles(this.world)));
     this.updateSelectedBlockLabel();
     this.updateHud();
+  }
+
+  private createDecorations(): void {
+    const textureKeys: Record<DecorationType, string> = {
+      'meadow-tree': 'deco-meadow-tree',
+      'frost-tree': 'deco-frost-tree',
+      'sunscorch-cactus': 'deco-sunscorch-cactus',
+      'meadow-grass': 'deco-meadow-grass',
+      'sunscorch-grass': 'deco-sunscorch-grass',
+      'frost-grass': 'deco-frost-grass',
+      'crystal-cluster': 'deco-crystal-cluster',
+    };
+
+    for (const decoration of this.world.decorations) {
+      const image = this.add
+        .image(
+          decoration.tileX * TILE_SIZE + TILE_SIZE / 2,
+          decoration.bottomTileY * TILE_SIZE,
+          textureKeys[decoration.type],
+        )
+        .setOrigin(0.5, 1)
+        .setDepth(decoration.type === 'crystal-cluster' ? 2 : 4);
+
+      if (decoration.flipX) image.setFlipX(true);
+    }
   }
 
   update(_time: number, delta: number): void {

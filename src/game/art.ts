@@ -270,34 +270,6 @@ export function drawBackground(context: PixelContext, world: WorldData): void {
   }
 }
 
-export function drawPlayer(context: PixelContext): void {
-  context.clearRect(0, 0, 16, 24);
-
-  // Original explorer silhouette: auburn hair, teal utility scarf and a graphite suit.
-  pixel(context, '#1a2232', 4, 7, 8, 13);
-  pixel(context, '#111927', 5, 19, 3, 5);
-  pixel(context, '#111927', 9, 19, 3, 5);
-  pixel(context, '#d89468', 5, 3, 7, 7);
-  pixel(context, '#f1b17d', 6, 5, 6, 5);
-  pixel(context, '#5d2e35', 4, 2, 8, 3);
-  pixel(context, '#7e3b3a', 3, 4, 3, 4);
-  pixel(context, '#2b2030', 10, 5, 2, 3);
-  pixel(context, '#162235', 5, 10, 7, 3);
-  pixel(context, '#51c1ae', 4, 11, 8, 3);
-  pixel(context, '#8de7c4', 5, 11, 5, 1);
-  pixel(context, '#293b50', 3, 14, 3, 5);
-  pixel(context, '#293b50', 10, 14, 3, 5);
-  pixel(context, '#6c8290', 3, 16, 2, 4);
-  pixel(context, '#6c8290', 11, 16, 2, 4);
-  pixel(context, '#111827', 3, 20, 4, 4);
-  pixel(context, '#111827', 9, 20, 4, 4);
-  pixel(context, '#91e8cc', 12, 13, 1, 3);
-}
-
-export function createPlayerTexture(scene: Phaser.Scene): CanvasTextureBundle {
-  return createCanvasTexture(scene, 'player', 16, 24, (context) => drawPlayer(context));
-}
-
 export function createBackgroundTexture(scene: Phaser.Scene, world: WorldData): CanvasTextureBundle {
   return createCanvasTexture(scene, 'background', WORLD_WIDTH * 2, WORLD_HEIGHT * 2, (context) => {
     drawBackground(context, world);

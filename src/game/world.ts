@@ -1,7 +1,9 @@
 import {
   Biome,
   DEFAULT_SEED,
+  Decoration,
   isInsideWorld,
+  isSolid,
   TILE_SIZE,
   TileId,
   tileIndex,
@@ -90,6 +92,85 @@ function baseTileFor(biome: Biome, depth: number): TileId {
   return TileId.Stone;
 }
 
+function addDecorations(tiles: Uint8Array, surface: number[], biomes: Biome[], seed: number): Decoration[] {
+  const decorations: Decoration[] = [];
+  const occupiedSurface = new Set<number>();
+  const spawnX = Math.floor(WORLD_WIDTH * 0.17);
+  let lastLargeDecoration = -20;
+
+  const surfaceIsClear = (x: number, ground: number, height: number): boolean => {
+    if (ground < height + 1) return false;
+    for (let offset = 1; offset <= height; offset += 1) {
+      if (tiles[tileIndex(x, ground - offset)] !== TileId.Air) return false;
+    }
+    return true;
+  };
+
+  for (let x = 3; x < WORLD_WIDTH - 3; x += 1) {
+    const biome = biomes[x];
+    const ground = surface[x];
+    const roll = integerHash(x, 0, seed + 1200);
+    const canPlaceLarge = Math.abs(x - spawnX) > 9 && x - lastLargeDecoration > 8;
+
+    if (biome === Biome.Verdant && roll > 0.86 && canPlaceLarge && surfaceIsClear(x, ground, 3)) {
+      decorations.push({ type: 'meadow-tree', tileX: x, bottomTileY: ground, flipX: roll > 0.94 });
+      occupiedSurface.add(x);
+      lastLargeDecoration = x;
+      continue;
+    }
+
+    if (biome === Biome.Frostveil && roll > 0.88 && canPlaceLarge && surfaceIsClear(x, ground, 4)) {
+      decorations.push({ type: 'frost-tree', tileX: x, bottomTileY: ground, flipX: roll > 0.95 });
+      occupiedSurface.add(x);
+      lastLargeDecoration = x;
+      continue;
+    }
+
+    if (biome === Biome.Sunscorch && roll > 0.82 && canPlaceLarge && surfaceIsClear(x, ground, 3)) {
+      decorations.push({ type: 'sunscorch-cactus', tileX: x, bottomTileY: ground, flipX: roll > 0.93 });
+      occupiedSurface.add(x);
+      lastLargeDecoration = x;
+      continue;
+    }
+
+    const grassRoll = integerHash(x, 1, seed + 1300);
+    if (grassRoll > 0.69 && !occupiedSurface.has(x) && surfaceIsClear(x, ground, 1)) {
+      const type = biome === Biome.Verdant
+        ? 'meadow-grass'
+        : biome === Biome.Sunscorch
+          ? 'sunscorch-grass'
+          : 'frost-grass';
+      decorations.push({ type, tileX: x, bottomTileY: ground, flipX: grassRoll > 0.86 });
+    }
+  }
+
+  // Crystal clusters grow from the floor of open cave tiles. They are decorative only;
+  // the tile below remains solid, so later mining can naturally reveal or remove them.
+  let lastCrystalX = -8;
+  for (let attempt = 0; attempt < 320; attempt += 1) {
+    const x = 3 + Math.floor(integerHash(attempt, 17, seed + 1400) * (WORLD_WIDTH - 6));
+    if (x - lastCrystalX < 3) continue;
+    const ground = surface[x];
+    const y = ground + 10 + Math.floor(integerHash(attempt, 31, seed + 1500) * (WORLD_HEIGHT - ground - 22));
+    if (!isInsideWorld(x, y) || y <= ground + 8 || y >= WORLD_HEIGHT - 2) continue;
+
+    const tileAbove = tiles[tileIndex(x, y - 1)] as TileId;
+    const tileAtFloor = tiles[tileIndex(x, y)] as TileId;
+    if (tileAbove !== TileId.Air || !isSolid(tileAtFloor) || tileAtFloor === TileId.Bedrock) continue;
+    if (tileAtFloor !== TileId.Stone && tileAtFloor !== TileId.Ice && tileAtFloor !== TileId.Sandstone) continue;
+
+    decorations.push({
+      type: 'crystal-cluster',
+      tileX: x,
+      bottomTileY: y,
+      flipX: integerHash(x, y, seed + 1600) > 0.5,
+    });
+    lastCrystalX = x;
+  }
+
+  return decorations;
+}
+
 export function generateWorld(seed: number = DEFAULT_SEED): WorldData {
   const tiles = new Uint8Array(WORLD_WIDTH * WORLD_HEIGHT);
   const surface: number[] = new Array(WORLD_WIDTH);
@@ -148,7 +229,8 @@ export function generateWorld(seed: number = DEFAULT_SEED): WorldData {
     if (isInsideWorld(spawnX + 1, y)) tiles[tileIndex(spawnX + 1, y)] = TileId.Air;
   }
 
-  return { seed, tiles, surface, biomes };
+  const decorations = addDecorations(tiles, surface, biomes, seed);
+  return { seed, tiles, surface, biomes, decorations };
 }
 
 export function findSpawn(world: WorldData): { x: number; y: number } {
