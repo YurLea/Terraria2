@@ -89,7 +89,7 @@ function toggleDoor(x, y) {
   const t = tileAt(x, y), [ox, oy] = furnOrigin(x, y), to = t === T.DOOR ? T.DOOR_OPEN : T.DOOR;
   if (to === T.DOOR) {
     const bx = { x: ox * TS, y: oy * TS, w: TS, h: 3 * TS }, hit = e => e.x < bx.x + bx.w && e.x + e.w > bx.x && e.y < bx.y + bx.h && e.y + e.h > bx.y;
-    if (hit(G.player) || G.enemies.some(hit)) { Snd.play('deny'); return; }
+    if (hit(G.player) || G.enemies.some(hit) || G.npcs.some(hit)) { Snd.play('deny'); return; }
   }
   for (let k = 0; k < 3; k++) setTile(ox, oy + k, to, k);
   Snd.play('door');
@@ -132,7 +132,7 @@ function newCharacter(name, look) {
 /* =============================== PLAYER =============================== */
 class Player extends Entity {
   constructor(ch) {
-    super(0, 0, 12, 28);
+    super(0, 0, 14, 40);
     this.canStep = true; this.ch = ch; this.name = ch.name; this.look = ch.look; this.inv = ch.inv; this.armor = ch.armor;
     this.hp = ch.hp; this.maxHp = ch.maxHp; this.mana = ch.mana; this.maxMana = ch.maxMana; this.coins = ch.coins;
     this.sel = 0; this.useT = 0; this.useMax = 1; this.useDef = null; this.aim = null; this.melee = false; this.hitSet = new Set();
@@ -211,7 +211,7 @@ class Player extends Entity {
       if (this.landVy > 4) { Snd.play('land'); for (let i = 0; i < 5; i++) spawnPart(this.cx + rnd(-5, 5), this.y + this.h, rnd(-1, 1), rnd(-1, -0.2), 14, '#b8a890', 2, 0.1); }
     }
     if (this.onGround || this.inLiq || this.climb) this.fallY = this.y; else this.fallY = Math.min(this.fallY, this.y);
-    this.walk = this.onGround && Math.abs(this.vx) > 0.3 ? ((this.walk < 0 ? 0 : this.walk) + Math.abs(this.vx) * 0.034) % 1 : -1;
+    this.walk = this.onGround && Math.abs(this.vx) > 0.3 ? ((this.walk < 0 ? 0 : this.walk) + Math.abs(this.vx) / 36) % 1 : -1;
     if (this.inLiq === 2 && G.tick % 20 === 0) this.hurt(25, this.cx, 'lava', true);
     if (this.y > World.h * TS + 100) this.die('fall');
     if (this.dead) return;
@@ -284,7 +284,7 @@ class Player extends Entity {
   shoot(def, m) {
     let slot = -1; for (let i = 0; i < this.inv.length; i++) { const s = this.inv[i]; if (s && ITEMS[s.id].type === 'ammo') { slot = i; break; } }
     if (slot < 0) { if (Input.gl) { Snd.play('deny'); UI.msg('You have no arrows.', '#c0c0c0'); } return; }
-    const am = ITEMS[this.inv[slot].id], sx = this.cx, sy = this.y + 10, a = Math.atan2(m.y - sy, m.x - sx);
+    const am = ITEMS[this.inv[slot].id], sx = this.cx, sy = this.y + 15, a = Math.atan2(m.y - sy, m.x - sx);
     G.projs.push(new Proj(am.proj, sx + Math.cos(a) * 8, sy + Math.sin(a) * 8, Math.cos(a) * def.speed, Math.sin(a) * def.speed, def.dmg + am.dmg, 2.5));
     if (--this.inv[slot].n <= 0) this.inv[slot] = null;
     this.startUse(def, false, this.aimAngle(m, sy), true); Snd.play('bow');
@@ -292,7 +292,7 @@ class Player extends Entity {
   cast(def, m) {
     if (this.mana < def.mana) { if (Input.gl) { Snd.play('deny'); UI.msg('Not enough mana.', '#8fb4ff'); } return; }
     this.mana -= def.mana;
-    const sx = this.cx, sy = this.y + 10, a = Math.atan2(m.y - sy, m.x - sx);
+    const sx = this.cx, sy = this.y + 15, a = Math.atan2(m.y - sy, m.x - sx);
     G.projs.push(new Proj(def.proj, sx + Math.cos(a) * 12, sy + Math.sin(a) * 12, Math.cos(a) * def.speed, Math.sin(a) * def.speed, def.dmg, 3));
     this.startUse(def, false, this.aimAngle(m, sy), true); Snd.play('magic');
   }
@@ -363,7 +363,7 @@ class Player extends Entity {
     const it = this.held(), def = it ? ITEMS[it.id] : null; let arm = null, icon = null;
     if (this.useT > 0) { arm = this.aim != null ? this.aim : lerp(3.5, 0.4, 1 - this.useT / this.useMax); if (this.useDef) icon = SPR.icon[this.useDef.id]; }
     else if (def && def.tile === T.TORCH) { arm = 1.15; icon = SPR.icon.torch; }
-    drawHumanoid(ctx, this.cx, this.y + this.h + this.stepVis, this.dir, this.drawLook(), { walk: this.walk, air: !this.onGround && !this.climb, arm, item: icon });
+    drawHumanoid(ctx, this.cx, this.y + this.h + this.stepVis, this.dir, this.drawLook(), { world: true, walk: this.walk, air: !this.onGround && !this.climb, vy: this.vy, swim: this.inLiq, climb: this.climb, time: G.tick, arm, item: icon });
   }
 }
 

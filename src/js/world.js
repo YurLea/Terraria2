@@ -52,7 +52,7 @@ function solidAt(x, y) { return isSolidT[tileAt(x, y)] === 1; }
 function liquidAt(x, y) { return inb(x, y) ? World.liq[y * World.w + x] : 0; }
 // Notify systems that the cell changed: chunk redraw (incl. neighbours for autotiling), relight, liquids, minimap.
 function touch(x, y) {
-  markChunk(x, y); markChunk(x - 1, y); markChunk(x + 1, y); markChunk(x, y - 1); markChunk(x, y + 1);
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) markChunk(x + dx, y + dy);
   World.lightDirty.add(((y >> 4) << 12) | (x >> 4));
   wakeLiquid(x, y);
   if (World.explored[y * World.w + x]) mapPx(x, y);
@@ -125,13 +125,21 @@ function renderChunk(c) {
         case 'block': {
           let bl = 0;
           if (d.blend) { const dn = n => n === T.DIRT || n === T.GRASS; bl = (dn(nU) ? 1 : 0) | (dn(nR) ? 2 : 0) | (dn(nD) ? 4 : 0) | (dn(nL) ? 8 : 0); }
-          TileAtlas.draw(g, TileAtlas.get(t, m, bl, v), px, py); break;
+          let corners = 0;
+          if (d.round) {
+            if ((m & 9) === 9 && !isBlock[tileAt(x - 1, y - 1)]) corners |= 1;
+            if ((m & 3) === 3 && !isBlock[tileAt(x + 1, y - 1)]) corners |= 2;
+            if ((m & 6) === 6 && !isBlock[tileAt(x + 1, y + 1)]) corners |= 4;
+            if ((m & 12) === 12 && !isBlock[tileAt(x - 1, y + 1)]) corners |= 8;
+          }
+          TileAtlas.draw(g, TileAtlas.get(t, m, bl, v, corners), px, py); break;
         }
         case 'tree':
           if (t === T.TREE) { const ty = meta[i] & 3; g.drawImage(meta[i] & 32 ? SPR.trunkBase[ty] : SPR.trunk[ty][v], px, py); }
           else g.drawImage(SPR.cactus[meta[i] & 16 ? 1 : 0], px, py);
           break;
         case 'plant':
+          if (t === T.TALLGRASS || t === T.VINE) break; // wind-animated overlay
           g.drawImage(t === T.TALLGRASS ? SPR.plant[meta[i] % 10] : t === T.MUSHROOM ? SPR.mushroom : t === T.VINE ? SPR.vine[(x + y) & 1] : SPR.sapling, px, py); break;
         case 'torch': g.drawImage(SPR.furn[T.TORCH], px, py); break;
         case 'platform': { const pc = n => n === -1 || n === T.PLATFORM || isBlock[n]; g.drawImage(SPR.platform[(pc(nL) ? 1 : 0) | (pc(nR) ? 2 : 0)], px, py); break; }
@@ -261,6 +269,14 @@ function drawLight(x0, y0, x1, y1) {
 
 /* =============================== LIQUIDS =============================== */
 // Cell value: low nibble = level 0..8, bit 4 = lava. Cellular flow: fall, then level out sideways.
+function initLiquids() {
+  // Active queues are runtime state, not part of the saved tile arrays.
+  World.liqActive = []; World.liqFlag.fill(0);
+  for (let i = 0; i < World.liq.length; i++) {
+    if (!(World.liq[i] & 15) || isSolidT[World.tiles[i]]) continue;
+    World.liqFlag[i] = 1; World.liqActive.push(i);
+  }
+}
 function wakeLiquid(x, y) {
   const W = World.w, liq = World.liq, fl = World.liqFlag;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -269,16 +285,19 @@ function wakeLiquid(x, y) {
   }
 }
 function updateLiquids() {
-  const list = World.liqActive; if (!list.length) return;
+  const list = World.liqActive; G.dbg.liquid = list.length; if (!list.length) return;
   const W = World.w, H = World.h, liq = World.liq, tiles = World.tiles, fl = World.liqFlag;
   const n = Math.min(list.length, 3000); World.liqActive = list.slice(n); G.dbg.liquid = list.length;
-  const wake = j => { if (liq[j] && !fl[j]) { fl[j] = 1; World.liqActive.push(j); } };
+  const changedCells = new Set();
+  const write = (j, value) => { if (liq[j] !== value) { liq[j] = value; changedCells.add(j); } };
   for (let a = 0; a < n; a++) {
     const i = list[a]; fl[i] = 0;
-    const v = liq[i]; if (!v) continue;
-    let lvl = v & 15; const ty = v & 16, x = i % W, y = (i - x) / W; let changed = false;
+    const v = liq[i]; if (!v || isSolidT[tiles[i]]) continue;
+    let lvl = v & 15; const ty = v & 16, x = i % W, y = (i - x) / W;
     const meet = (j, jx, jy) => { // water touching lava makes obsidian
-      liq[j] = 0; setTile(jx, jy, T.OBSIDIAN); lvl = 0; changed = true;
+      // Always solidify the lava cell, independently of queue order.
+      const lava = ty ? i : j, lx = lava % W, ly = (lava - lx) / W;
+      write(j, 0); write(i, 0); setTile(lx, ly, T.OBSIDIAN); lvl = 0;
       if (G.state === 'game') { Snd.play('splash'); if (typeof burst === 'function') burst(jx * TS + 8, jy * TS + 8, '#c8c8d8', 6, 1.5); }
     };
     if (y + 1 < H) {
@@ -286,47 +305,66 @@ function updateLiquids() {
       if (!isSolidT[tiles[j]]) {
         const vj = liq[j], lj = vj & 15;
         if (lj && (vj & 16) !== ty) meet(j, x, y + 1);
-        else if (lj < 8) { const m = Math.min(lvl, 8 - lj); liq[j] = (lj + m) | ty; lvl -= m; changed = true; if (!fl[j]) { fl[j] = 1; World.liqActive.push(j); } }
+        else if (lj < 8) { const m = Math.min(lvl, 8 - lj); write(j, (lj + m) | ty); lvl -= m; }
       }
     }
     if (lvl > 0) {
-      const first = Math.random() < 0.5 ? -1 : 1;
+      const first = ((x + y + G.tick) & 1) ? -1 : 1;
       for (let s = 0; s < 2 && lvl > 0; s++) {
         const dir = s ? -first : first, nx = x + dir; if (nx < 0 || nx >= W) continue;
         const j = i + dir; if (isSolidT[tiles[j]]) continue;
         const vj = liq[j], lj = vj & 15;
         if (lj && (vj & 16) !== ty) { meet(j, nx, y); break; }
         const diff = lvl - lj;
-        if (diff >= 2) { const m = diff >> 1; liq[j] = (lj + m) | ty; lvl -= m; changed = true; if (!fl[j]) { fl[j] = 1; World.liqActive.push(j); } }
-        else if (diff === 1 && lj === 0 && lvl === 1) { // a thin film creeps or dries up
-          if (Math.random() < 0.3) { lvl = 0; changed = true; }
+        if (diff >= 2) { const m = diff >> 1; write(j, (lj + m) | ty); lvl -= m; }
+        else if (diff === 1 && lj > 0) {
+          // Carry a unit along a connected surface to prevent a stable staircase
+          // of one-unit differences from trapping a mound in the middle of a pool.
+          for (let sx = nx + dir; sx >= 0 && sx < W; sx += dir) {
+            const k = y * W + sx, kv = liq[k], kl = kv & 15;
+            if (isSolidT[tiles[k]] || (kl && (kv & 16) !== ty) || kl >= lvl) break;
+            if (kl < lvl - 1) { write(k, (kl + 1) | ty); lvl--; break; }
+          }
+        }
+        else if (lvl === 1 && lj === 0 && y + 1 < H && !isSolidT[tiles[j + W]] && (liq[j + W] & 15) < 8) {
+          // A last unit may spill over a ledge, but never evaporates on flat ground.
+          write(j, 1 | ty); lvl = 0;
         }
       }
-      if (lvl === 1 && !changed && Math.random() < 0.08) { lvl = 0; changed = true; }
     }
-    liq[i] = lvl ? lvl | ty : 0;
-    if (changed) {
-      if (ty) World.lightDirty.add(((y >> 4) << 12) | (x >> 4));
-      if (World.explored[i]) mapPx(x, y);
-      if (x > 0) wake(i - 1); if (x < W - 1) wake(i + 1); if (y > 0) wake(i - W); if (y < H - 1) wake(i + W);
-      if (lvl && !fl[i]) { fl[i] = 1; World.liqActive.push(i); }
-    } else if (lvl === 1 && !fl[i]) { fl[i] = 1; World.liqActive.push(i); }
+    write(i, lvl ? lvl | ty : 0);
+  }
+  for (const i of changedCells) {
+    const x = i % W, y = (i - x) / W;
+    World.lightDirty.add(((y >> 4) << 12) | (x >> 4));
+    if (World.explored[i]) mapPx(x, y);
+    wakeLiquid(x, y);
   }
 }
 function drawLiquids(x0, y0, x1, y1) {
   const W = World.w, liq = World.liq; x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W - 1, x1); y1 = Math.min(World.h - 1, y1);
   const lava = [], t = G.tick >> 4;
-  ctx.fillStyle = 'rgba(44,98,222,0.6)';
+  ctx.fillStyle = 'rgba(35,92,184,0.7)';
   const tops = [];
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    const v = liq[y * W + x]; if (!v) continue;
-    const above = y > 0 && (liq[(y - 1) * W + x] & 15) > 0, h = above ? 16 : (v & 15) * 2;
+    const v = liq[y * W + x]; if (!v || solidAt(x, y)) continue;
+    const above = y > 0 && (liq[(y - 1) * W + x] & 15) > 0 && (liq[(y - 1) * W + x] & 16) === (v & 16), h = (v & 15) * 2;
     if (v & 16) { lava.push(x, y, h, above ? 0 : 1); continue; }
     ctx.fillRect(x * TS, y * TS + 16 - h, 16, h);
+    // A subtle depth tint separates submerged silhouettes from the far background.
+    if (above) {
+      ctx.fillStyle = 'rgba(12,48,109,0.18)'; ctx.fillRect(x * TS, y * TS + 16 - h, 16, h);
+      ctx.fillStyle = 'rgba(35,92,184,0.7)';
+    }
     if (!above) tops.push(x * TS, y * TS + 16 - h);
   }
   ctx.fillStyle = 'rgba(170,214,255,0.75)';
-  for (let i = 0; i < tops.length; i += 2) ctx.fillRect(tops[i], tops[i + 1], 16, 1);
+  for (let i = 0; i < tops.length; i += 2) {
+    ctx.fillRect(tops[i], tops[i + 1], 16, 1);
+    const glint = (Math.floor(G.tick / 6) + tops[i] / TS * 3) & 15;
+    ctx.fillStyle = 'rgba(210,236,255,0.45)'; ctx.fillRect(tops[i] + glint, tops[i + 1] + 1, Math.min(4, 16 - glint), 1);
+    ctx.fillStyle = 'rgba(170,214,255,0.75)';
+  }
   for (let i = 0; i < lava.length; i += 4) {
     const x = lava[i], y = lava[i + 1], h = lava[i + 2];
     ctx.fillStyle = '#e8641e'; ctx.fillRect(x * TS, y * TS + 16 - h, 16, h);
@@ -350,11 +388,18 @@ function drawTileOverlays(x0, y0, x1, y1) {
       const m = meta[i], ty = m & 3;
       if (m & 4) ctx.drawImage(SPR.branch[ty][0], (x - 1) * TS, y * TS);
       if (m & 8) ctx.drawImage(SPR.branch[ty][1], (x + 1) * TS, y * TS);
-      if (m & 16) { const cn = SPR.canopy[ty][(m >> 6) % SPR.canopy[ty].length]; ctx.drawImage(cn, x * TS + 8 - (cn.width >> 1), y * TS + 15 - cn.height); }
+      if (m & 16) { const cn = SPR.canopy[ty][(m >> 6) % SPR.canopy[ty].length], sway = Math.round(Math.sin(G.tick * 0.025 + x * 0.7) * 1.5); ctx.drawImage(cn, x * TS + 8 - (cn.width >> 1) + sway, y * TS + 15 - cn.height); }
     } else if (t === T.CACTUS) {
       const m = meta[i];
       if (m & 4) ctx.drawImage(SPR.cactusArm[0], (x - 1) * TS, y * TS);
       if (m & 8) ctx.drawImage(SPR.cactusArm[1], (x + 1) * TS, y * TS);
+    } else if (t === T.TALLGRASS || t === T.VINE) {
+      const sp = t === T.TALLGRASS ? SPR.plant[meta[i] % 10] : SPR.vine[(x + y) & 1];
+      const wind = Math.sin(G.tick * 0.035 + x * 0.55 + y * 0.2);
+      for (let strip = 0; strip < 4; strip++) {
+        const shift = Math.round(wind * (t === T.VINE ? strip : 3 - strip) * 0.55);
+        ctx.drawImage(sp, 0, strip * 4, 16, 4, x * TS + shift, y * TS + strip * 4, 16, 4);
+      }
     } else if (t === T.TORCH) ctx.drawImage(SPR.flame[((G.tick >> 3) + x * 7 + y * 3) % 3], x * TS + 4, y * TS - 2);
   }
 }
@@ -368,7 +413,7 @@ const Sky = {
     for (let i = 0; i < 16; i++) this.clouds.push({ x: r() * 2000, y: r(), sp: 0.03 + r() * 0.07, i: (r() * 6) | 0, d: 0.3 + r() * 0.7 });
   },
   colors(s) {
-    const N = ['#05071a', '#151d44'], K = ['#2c3a84', '#f0986a'], D = ['#3a70d8', '#a8d2f6'];
+    const N = ['#05071a', '#151d44'], K = ['#50529b', '#efa183'], D = ['#626deb', '#a3d0ef'];
     if (s < 0.45) { const t = clamp((s - 0.28) / 0.17, 0, 1); return [mixHex(N[0], K[0], t), mixHex(N[1], K[1], t)]; }
     const t = clamp((s - 0.45) / 0.4, 0, 1); return [mixHex(K[0], D[0], t), mixHex(K[1], D[1], t)];
   },
@@ -388,7 +433,7 @@ const Sky = {
     if (f < D) { const p = f / D; g.drawImage(SPR.sun, Math.round(lerp(-30, gw, p)), Math.round(gh * 0.5 - Math.sin(p * Math.PI) * gh * 0.4 + vy)); }
     else { const p = (f - D) / (1 - D); g.drawImage(SPR.moon, Math.round(lerp(-24, gw, p)), Math.round(gh * 0.48 - Math.sin(p * Math.PI) * gh * 0.38 + vy)); }
     t.clearRect(0, 0, gw, gh);
-    const span = gw + 240;
+    const span = gw + 400;
     for (const c of this.clouds) {
       const sp = SPR.cloud[c.i], x = (((c.x + G.frame * c.sp - camx * 0.06 * c.d) % span) + span) % span - 120;
       t.globalAlpha = 0.55 + c.d * 0.4; t.drawImage(sp, Math.round(x), Math.round(c.y * gh * 0.42 + vy * 2 + 6));
@@ -402,10 +447,26 @@ const Sky = {
         if (k > 0 && bw[b] < 0.02) return;
         const im = SPR.mtn[b][l]; t.globalAlpha = k === 0 ? 1 : clamp(bw[b] * 1.6, 0, 1);
         for (let x = ox; x < gw; x += 512) t.drawImage(im, Math.round(x), top);
-        t.fillStyle = im.baseColor; if (top + 180 < gh) t.fillRect(0, top + 180, gw, gh - top - 180);
+        // Extend the exact bottom edge, preserving column colours without
+        // repeating mountain silhouettes or introducing a flat-colour seam.
+        if (top + im.height < gh) for (let x = ox; x < gw; x += 512)
+          t.drawImage(im, 0, im.height - 1, 512, 1, Math.round(x), top + im.height, 512, gh - top - im.height);
       });
       t.globalAlpha = 1;
     }
+    for (let layer = 0; layer < 2; layer++) {
+      if (bw[0] < 0.01 || !SPR.forest) continue;
+      const pf = layer ? 0.32 : 0.20, top = Math.round(gh * 0.6 - 150 + (horizon - gh * 0.6) * (layer ? 0.65 : 0.48));
+      const ox = -(((camx * pf) % 512) + 512) % 512;
+      t.globalAlpha = bw[0] * (layer ? 0.85 : 0.65);
+      const im = SPR.forest[layer];
+      for (let x = ox; x < gw; x += 512) {
+        t.drawImage(im, Math.round(x), top);
+        for (let y = top + im.height; y < gh; y += 32)
+          t.drawImage(im, 0, im.height - 32, 512, 32, Math.round(x), y, 512, 32);
+      }
+    }
+    t.globalAlpha = 1;
     // tint clouds + mountains for dusk and night
     t.globalCompositeOperation = 'source-atop';
     const na = clamp((0.85 - s) / 0.63, 0, 1) * 0.8, da = Math.max(0, 1 - Math.abs(s - 0.5) / 0.22) * 0.28;

@@ -278,6 +278,7 @@ async function generateWorld(opts, progress) {
   for (let k = 1; k <= 3; k++) for (let dx = -1; dx <= 1; dx++) { const i = (World.spawnY - k) * W + mid + dx; if (!isBlock[tiles[i]]) { tiles[i] = 0; meta[i] = 0; } }
 
   await step('Letting the sun in...', 0.94);
+  initLiquids();
   lightAll();
   await step('Done!', 1);
 }

@@ -16,8 +16,8 @@ function block(id, name, hp, pk, drop, pal, o) {
 }
 const PAL_STONE = ['#666a75', '#80858f', '#9da2ab', '#2f3138'];
 tdef(T.AIR, 'Air', { kind: 'none' });
-block(T.DIRT, 'Dirt', 40, 0, 'dirt', ['#7a5238', '#976b4b', '#ad8160', '#3d2618'], { art: 'dirt' });
-block(T.GRASS, 'Grass', 40, 0, 'dirt', ['#7a5238', '#976b4b', '#ad8160', '#3d2618'], { art: 'dirt', grass: ['#1f7a32', '#3aa83c', '#74d655', '#124a22'], map: '#3aa83c' });
+block(T.DIRT, 'Dirt', 40, 0, 'dirt', ['#65452f', '#805a3e', '#956e4e', '#352319'], { art: 'dirt' });
+block(T.GRASS, 'Grass', 40, 0, 'dirt', ['#65452f', '#805a3e', '#956e4e', '#352319'], { art: 'dirt', grass: ['#247332', '#43ad39', '#83d74b', '#184524'], map: '#43ad39' });
 block(T.STONE, 'Stone', 80, 0, 'stone', PAL_STONE, { art: 'stone', blend: true, snd: 'stone' });
 block(T.SAND, 'Sand', 35, 0, 'sand', ['#cdb872', '#e2cf8e', '#f2e4ae', '#7d6a3a'], { art: 'sand' });
 block(T.SANDSTONE, 'Sandstone', 70, 0, 'sandstone', ['#b08d52', '#c9a567', '#dcbd84', '#5e4726'], { art: 'strata', snd: 'stone' });

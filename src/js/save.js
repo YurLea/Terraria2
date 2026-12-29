@@ -51,4 +51,5 @@ function unpackWorld(r) {
   W.seed = hashStr(W.seedStr); W.flags = r.flags || {};
   W.tiles = rleDecode(r.tiles, n); W.walls = rleDecode(r.walls, n); W.meta = rleDecode(r.meta, n); W.liq = rleDecode(r.liq, n); W.explored = rleDecode(r.explored, n);
   W.surf0 = new Int16Array(r.surf0); W.chests = new Map(r.chests); W.fillBiomes();
+  initLiquids();
 }

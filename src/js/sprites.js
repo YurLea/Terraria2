@@ -38,7 +38,14 @@ function paintArt(p, art, pal, r, v, ore) {
   const sp = (c, n, len) => { for (let i = 0; i < n; i++) { const x = r() * 16 | 0, y = r() * 16 | 0, l = 1 + (r() * len | 0), hz = r() < 0.6; for (let k = 0; k < l; k++) p.set((x + (hz ? k : 0)) & 15, (y + (hz ? 0 : k)) & 15, c); } };
   p.rect(0, 0, 16, 16, md);
   switch (art) {
-    case 'dirt': sp(dk, 11, 2); sp(lt, 9, 2); sp(shade(dk, 0.82), 3, 1); break;
+    case 'dirt':
+      // Small, low-contrast clusters read as soil rather than a grid of pebbles.
+      sp(shade(md, 0.92), 24, 3); sp(dk, 8, 2); sp(lt, 5, 2);
+      for (let i = 0; i < 3; i++) {
+        const x = r() * 14 | 0, y = r() * 14 | 0;
+        p.rect(x, y, 2, 2, dk); p.set(x, y, shade(md, 1.12));
+      }
+      break;
     case 'ore':
     case 'stone':
       for (let i = 0; i < 4; i++) {
@@ -88,8 +95,15 @@ function paintArt(p, art, pal, r, v, ore) {
       p.rect(0, 0, 16, 16, 'rgba(190,228,245,0.22)');
       p.line(3, 8, 8, 3, 'rgba(255,255,255,0.55)'); p.line(9, 13, 13, 9, 'rgba(255,255,255,0.35)'); break;
     case 'vplanks':
-      for (let x = 0; x < 16; x++) { const b = x >> 2; p.rect(x, 0, 1, 16, (x & 3) === 3 ? dk : [md, shade(md, 0.92), shade(md, 1.08), md][(b + v) & 3]); }
-      sp(dk, 3, 3); break;
+      for (let x = 0; x < 16; x++) {
+        const edge = x & 7;
+        p.rect(x, 0, 1, 16, edge === 7 ? dk : edge === 0 ? lt : edge === 6 ? shade(md, 0.85) : md);
+      }
+      for (let i = 0; i < 4; i++) {
+        const x = 2 + (r() * 12 | 0), y = r() * 12 | 0;
+        p.rect(x, y, 1, 3 + (r() * 4 | 0), shade(md, 0.88));
+      }
+      break;
     case 'pane':
       p.rect(0, 0, 16, 16, 'rgba(150,200,225,0.30)');
       for (let i = 0; i < 16; i++) { p.set(i, 0, md); p.set(i, 8, md); p.set(0, i, md); p.set(8, i, md); }
@@ -98,7 +112,7 @@ function paintArt(p, art, pal, r, v, ore) {
 }
 // Builds the 16x16 sprite for a block given its 4-bit neighbour mask (1=up 2=right 4=down 8=left connected)
 // and a 4-bit "dirt neighbour" mask used to blend stone-like tiles into dirt.
-function buildTileSprite(id, mask, bl, v) {
+function buildTileSprite(id, mask, bl, v, corners = 0) {
   const d = TD[id], p = new Pix(16, 16);
   paintArt(p, d.art, d.pal, mulberry32(id * 7919 + v * 104729 + 17), v, d.ore);
   const r = mulberry32(id * 31 + mask * 977 + bl * 131 + v * 613 + 5);
@@ -139,7 +153,7 @@ function buildTileSprite(id, mask, bl, v) {
   if (d.grass) {
     const [gd, gm, gl, ge] = d.grass;
     const tT = new Int8Array(16), tB = new Int8Array(16), tL = new Int8Array(16), tR = new Int8Array(16);
-    for (let i = 0; i < 16; i++) { tT[i] = 3 + (r() * 3 | 0); tB[i] = 2 + (r() * 2 | 0); tL[i] = 2 + (r() * 2 | 0); tR[i] = 2 + (r() * 2 | 0); }
+    for (let i = 0; i < 16; i++) { tT[i] = 2 + (r() * 2 | 0); tB[i] = 1 + (r() * 2 | 0); tL[i] = 2; tR[i] = 2; }
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
       if (!inside(x, y)) continue;
       let best = 99, th = 0, top = false, dd;
@@ -148,6 +162,18 @@ function buildTileSprite(id, mask, bl, v) {
       if (Rr) { dd = 15 - iR[y] - x; if (dd < tR[y] && dd < best) { best = dd; th = tR[y]; top = false; } }
       if (D) { dd = 15 - iB[x] - y; if (dd < tB[x] && dd < best) { best = dd; th = tB[x]; top = false; } }
       if (best < 99) out.set(x, y, best === 0 ? ge : best === 1 ? (top ? gl : gm) : (best === th - 1 && th > 2) ? gd : gm);
+    }
+  }
+  // Concave corners connect silhouettes across diagonals instead of leaving
+  // perfectly square holes at every stair step in natural terrain.
+  if (d.round && corners) for (let corner = 0; corner < 4; corner++) {
+    if (!(corners & (1 << corner))) continue;
+    const right = corner === 1 || corner === 2, bottom = corner >= 2;
+    for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 4; dx++) {
+      const dist = dx + dy, x = right ? 15 - dx : dx, y = bottom ? 15 - dy : dy;
+      if (dist < 2) out.set(x, y, null);
+      else if (dist === 2) out.set(x, y, d.grass ? d.grass[3] : d.pal[3]);
+      else if (dist === 3) out.set(x, y, d.grass ? d.grass[1] : d.pal[0]);
     }
   }
   return out;
@@ -163,11 +189,11 @@ function buildWallSprite(wid, mask, v) {
 // Lazily-filled sprite atlas: key (id,mask,blend,variant) -> slot in 512x512 pages
 const TileAtlas = {
   pages: [], map: new Map(), n: 0,
-  get(id, mask, bl, v) {
-    const k = ((id * 16 + mask) * 16 + bl) * 4 + v; let s = this.map.get(k);
+  get(id, mask, bl, v, corners = 0) {
+    const k = (((id * 16 + mask) * 16 + bl) * 4 + v) * 16 + corners; let s = this.map.get(k);
     if (s === undefined) {
       s = this.n++; const pg = s >> 10; if (!this.pages[pg]) this.pages[pg] = mkCanvas(512, 512);
-      const i = s & 1023, px = id >= 128 ? buildWallSprite(id - 128, mask, v) : buildTileSprite(id, mask, bl, v);
+      const i = s & 1023, px = id >= 128 ? buildWallSprite(id - 128, mask, v) : buildTileSprite(id, mask, bl, v, corners);
       px.blit(this.pages[pg][1], (i & 31) * 16, (i >> 5) * 16);
       this.map.set(k, s);
     }
@@ -191,7 +217,7 @@ function leafBlob(w, h, pal, r, n, opt = {}) {
     for (let y = Math.floor(cy - rad); y <= cy + rad; y++) for (let x = Math.floor(cx - rad); x <= cx + rad; x++) {
       const dx = x - cx, dy = y - cy; if (dx * dx + dy * dy > rad * rad) continue;
       if (opt.flat && y > h - 3) continue;
-      const t = (dx * 0.7 + dy) / rad + (hash2(x, y, sd) - 0.5) * 0.55;
+      const t = (dx * 0.45 + dy) / rad + (hash2(x >> 1, y >> 1, sd) - 0.5) * 0.18;
       p.set(x, y, t < -0.45 ? pal[2] : t > 0.42 ? pal[0] : pal[1]);
     }
   if (pal[3]) p.outline(pal[3]);
@@ -300,7 +326,19 @@ function buildSprites() {
     if (ty) { bp.rect(3, 2, 5, 1, '#eef4fa'); bp.rect(2, 3, 3, 1, '#eef4fa'); }
     bp.outline(lf[3]); SPR.branch[ty] = [bp.canvas(), bp.mirror().canvas()];
   }
-  SPR.canopy[0] = [0, 1, 2].map(v => leafBlob(66 + v * 4, 54 + v * 3, LEAF[0][v], mulberry32(300 + v * 11), 20 + v * 2, { rmin: 7, rvar: 5 }).canvas());
+  SPR.canopy[0] = [0, 1, 2].map(v => {
+    const r = mulberry32(300 + v * 11), pal = LEAF[0][v];
+    const p = leafBlob(62 + v * 4, 42 + v * 3, pal, r, 24, { rmin: 5, rvar: 5 });
+    // Broken clusters and hanging leaf tips, rather than a smooth round crown.
+    for (let y = 3; y < p.h - 4; y++) for (let x = 3; x < p.w - 3; x++) {
+      if (!p.get(x, y) || p.get(x, y) === pal[3]) continue;
+      const h = hash2(x >> 1, y >> 1, v + 301);
+      if (h < 0.13) p.set(x, y, pal[0]);
+      else if (h > 0.83 && p.get(x, y - 2)) p.set(x, y, pal[2]);
+      if (!p.get(x, y + 2) && r() < 0.22) p.line(x, y, x - 1, y + 3, pal[0]);
+    }
+    return p.canvas();
+  });
   SPR.canopy[1] = [0, 1].map(v => {
     const p = new Pix(44, 62), L = LEAF[1][0];
     for (let k = 0; k < 4; k++) {
@@ -323,7 +361,7 @@ function buildSprites() {
     const arm = new Pix(16, 16); arm.rect(5, 8, 11, 4, C[1]); arm.rect(5, 3, 4, 9, C[1]); arm.rect(5, 3, 1, 9, C[2]); arm.rect(6, 8, 10, 1, C[2]); arm.rect(8, 4, 1, 4, C[0]); arm.rect(6, 11, 10, 1, C[0]); arm.set(6, 5, '#e8f0c0'); arm.set(11, 9, '#e8f0c0'); arm.rect(6, 2, 2, 1, C[1]); arm.outline(C[3]);
     SPR.cactusArm = [arm.canvas(), arm.mirror().canvas()];
   }
-  for (let i = 0; i < 6; i++) SPR.cloud[i] = leafBlob(44 + i * 12, 18 + (i % 3) * 5, ['#b9c8e6', '#eef3fc', '#ffffff', null], mulberry32(40 + i * 7), 7 + i * 2, { flat: true, rmin: 5, rvar: 5 }).canvas();
+  for (let i = 0; i < 6; i++) SPR.cloud[i] = leafBlob(88 + i * 18, 32 + (i % 3) * 8, ['#8db9dd', '#b9dced', '#dcf1f7', null], mulberry32(40 + i * 7), 15 + i * 3, { flat: true, rmin: 8, rvar: 9 }).canvas();
   // crack overlays
   SPR.crack = [0, 1, 2, 3].map(s => { const p = new Pix(16, 16), r = mulberry32(555); for (let i = 0; i < (s + 1) * 3; i++) { let x = 8 + (r() - 0.5) * 6, y = 8 + (r() - 0.5) * 6; const a = r() * 6.283; for (let k = 0; k < 4 + s; k++) { p.set(x, y, 'rgba(10,8,14,0.75)'); x += Math.cos(a) + (r() - 0.5); y += Math.sin(a) + (r() - 0.5); } } return p.canvas(); });
   // UI bits
@@ -342,7 +380,7 @@ function buildSprites() {
   // sun and moon
   { const p = new Pix(32, 32); p.disc(16, 16, 15, 'rgba(255,240,170,0.12)'); p.disc(16, 16, 12, 'rgba(255,240,170,0.25)'); p.disc(16, 16, 9, '#ffe890'); p.disc(15, 15, 7, '#fff8d0'); SPR.sun = p.canvas(); }
   { const p = new Pix(24, 24); p.disc(12, 12, 10, '#d8dcec'); p.disc(14, 13, 8.5, '#eef0fa'); p.disc(9, 9, 2, '#b8bcd0'); p.disc(14, 15, 1.5, '#c4c8dc'); p.disc(8, 15, 1.2, '#b8bcd0'); p.set(15, 8, '#c4c8dc'); SPR.moon = p.canvas(); }
-  buildIcons(); buildCreatures(); buildMountains(); buildLogo();
+  buildIcons(); buildCreatures(); buildMountains(); buildForest(); buildLogo();
 }
 // ---- item icons (16x16). Tools point to the upper-right so they rotate nicely in the hand ----
 function buildIcons() {
@@ -424,11 +462,28 @@ function buildCreatures() {
 // Layered humanoid used by the player, NPCs, zombies and skeletons. Drawn directly so colours are fully customizable.
 // L: look {skin,hair,hairStyle,shirt,pants,shoes,eye,helmet,body,legs,hat,beard,zombie,skeleton}
 // P: pose {walk: 0..1 or -1, air, arm: angle|null, item: canvas|null, flash}
+const HumanRaster = { cv: null, g: null };
 function drawHumanoid(g, x, y, dir, L, P) {
+  if (!HumanRaster.cv) [HumanRaster.cv, HumanRaster.g] = mkCanvas(64, 64);
+  const r = HumanRaster.g;
+  r.clearRect(0, 0, 64, 64);
+  paintHumanoid(r, 32, 48, dir, L, P);
+  // Rasterize rotated limbs/tools at native resolution before world scaling.
+  // This keeps every edge on the same pixel grid as the terrain.
+  if (P.world) {
+    // Extend torso and legs, preserving the native pixel size of the face.
+    g.drawImage(HumanRaster.cv, 0, 0, 64, 28, Math.round(x - 32), Math.round(y - 56), 64, 28);
+    g.drawImage(HumanRaster.cv, 0, 28, 64, 9, Math.round(x - 32), Math.round(y - 28), 64, 13);
+    g.drawImage(HumanRaster.cv, 0, 37, 64, 27, Math.round(x - 32), Math.round(y - 15), 64, 35);
+  } else g.drawImage(HumanRaster.cv, Math.round(x - 32), Math.round(y - 48));
+}
+function paintHumanoid(g, x, y, dir, L, P) {
   g.save(); g.translate(snap(x), snap(y)); g.scale(dir, 1);
   const fl = P.flash, C = c => fl ? '#ffffff' : c, O = fl ? '#ffffff' : '#1a1420';
-  const sw = P.air ? 2.2 : (P.walk >= 0 ? Math.sin(P.walk * 6.283) * 3 : 0);
-  const bob = (P.walk >= 0 && !P.air && Math.abs(sw) > 2) ? -1 : 0;
+  const frame = P.walk >= 0 ? Math.floor(P.walk * 12) % 12 : 0;
+  const stride = [0, 1, 2, 3, 2, 1, 0, -1, -2, -3, -2, -1];
+  const sw = P.swim ? Math.sin(P.time * 0.13) * 2 : P.air ? (P.vy < 0 ? 2 : 1) : (P.walk >= 0 ? stride[frame] : 0);
+  const bob = P.walk >= 0 && !P.air && (frame === 2 || frame === 3 || frame === 8 || frame === 9) ? -1 : 0;
   const skin = C(L.skin), pants = C(L.legs || L.pants), shirt = C(L.body || L.shirt), thin = L.skeleton;
   const arm = (a, back) => {
     g.save(); g.translate(-1, -19 + bob); g.rotate(-a);
@@ -438,15 +493,16 @@ function drawHumanoid(g, x, y, dir, L, P) {
     if (!back && P.item) { g.translate(0.5, 8); g.rotate(2.356); g.drawImage(P.item, -3, -13); }
     g.restore();
   };
-  const frontA = P.arm != null ? P.arm : L.zombie ? 1.45 : (P.air ? 2.5 : -sw * 0.22);
-  arm(L.zombie ? 1.65 : P.air ? 2.7 : sw * 0.22, true);
-  const off = Math.round(sw * 0.7), lw = 3;
+  const frontA = P.arm != null ? P.arm : L.zombie ? 1.45 : P.climb ? 2.4 + Math.sin(P.time * 0.18) * 0.6 : P.swim ? 1.6 + sw * 0.5 : (P.air ? (P.vy < 0 ? 2.5 : 0.65) : -sw * 0.22);
+  arm(L.zombie ? 1.65 : P.climb ? 2.4 - Math.sin(P.time * 0.18) * 0.6 : P.swim ? 1.6 - sw * 0.5 : P.air ? (P.vy < 0 ? 2.7 : -0.5) : sw * 0.22, true);
+  const off = sw, lw = 3;
   const leg = (x0, lift, back) => {
     R(g, O, x0 - 1, -12 - lift, lw + 2, 12);
     R(g, back ? shade(pants, 0.75) : pants, x0, -11 - lift, lw, 9); if (thin) R(g, O, x0 + 1, -10 - lift, 1, 7);
+    if (!thin) R(g, shade(pants, back ? 0.85 : 1.16), x0, -10 - lift, 1, 6);
     R(g, C(L.shoes || '#3a2a1a'), x0, -2 - lift, lw + 1, 2);
   };
-  leg(-3 - off, off < -1 ? 1 : 0, true); leg(0 + off, off > 1 ? 1 : 0, false);
+  leg(-3 - off, P.air ? 3 : off < -1 ? 2 : 0, true); leg(off, P.air ? 1 : off > 1 ? 2 : 0, false);
   R(g, O, -5, -21 + bob, 10, 11); R(g, shirt, -4, -20 + bob, 8, 9); R(g, shade(shirt, 0.75), -4, -13 + bob, 8, 2); R(g, shade(shirt, 0.85), -4, -20 + bob, 2, 7);
   if (L.body) R(g, shade(shirt, 1.35), -4, -20 + bob, 8, 1);
   if (thin) for (let i = 0; i < 3; i++) R(g, O, -3, -18 + i * 2 + bob, 6, 1);
@@ -479,7 +535,7 @@ function drawHumanoid(g, x, y, dir, L, P) {
 // ---- parallax mountain layers: SPR.mtn[biome][layer] (512 wide, tileable) ----
 function buildMountains() {
   const defs = [
-    [['#8ba6d6', '#a9c0e6', '#748fc4', '#eef3fb'], ['#5f918c', '#7aab9c', '#4a7872', null], ['#3f7a4e', '#5a9a5e', '#2f6040', null]],   // forest
+    [['#7f97c8', '#96afd6', '#6e87ba', null], ['#6e91ae', '#83a6be', '#5e7e9e', null], ['#628c91', '#7ba2a2', '#52777e', null]],   // forest
     [['#cfa67a', '#e2be96', '#b58c62', null], ['#c58f58', '#dbab72', '#a87645', null], ['#b87f45', '#d29c5e', '#98652f', null]],       // desert
     [['#8fa8cf', '#b0c4e4', '#7690bb', '#eef4fc'], ['#96aed4', '#bccfe8', '#7c95bc', '#f4f8fd'], ['#9fb6d6', '#c6d8ee', '#839cc2', '#ffffff']] // snow
   ];
@@ -488,7 +544,7 @@ function buildMountains() {
     SPR.mtn[b] = [];
     for (let l = 0; l < 3; l++) {
       const [c, g] = mkCanvas(W, H), img = g.createImageData(W, H), d = img.data, col = defs[b][l].map(h => h ? hex2rgb(h) : null), sd = 1000 + b * 31 + l * 7;
-      const freq = [70, 55, 42][l], amp = [95, 70, 50][l], ridged = (b !== 1 && l < 2);
+      const freq = [110, 80, 52][l], amp = [155, 115, 60][l], ridged = (b !== 1 && l < 2);
       const hf = x => {
         const u = ((x % W) + W) % W, f = xx => { let n = fbm(xx / freq, 0.5, sd, 4); if (ridged) n = 1 - Math.abs(2 * n - 1); else n = n * 0.9 + 0.05; return n; };
         return lerp(f(u), f(u - W), u / W);
@@ -499,9 +555,9 @@ function buildMountains() {
         const dep = y - top[x], sk = x + Math.floor(dep * 0.45), lit = top[(sk + 3) % (W + 60)] > top[(sk + W - 3) % W] ? 0 : 1;
         let cc = col[0];
         if (dep < 70) cc = (top[(sk + 2) % (W + 60)] < top[sk % (W + 60)]) ? col[1] : col[2];
-        if (dep > 40 + hash2(x, y, sd) * 30) cc = col[0];
+        if (dep > 55 + hash2(x >> 3, y >> 3, sd) * 20) cc = col[0];
         if (col[3] && dep < (H - 60 - top[x]) * 0.35 - 6 + hash2(x >> 1, 0, sd) * 5) cc = col[3];
-        if (l === 2 && b === 0 && hash2(x, y, sd + 1) < 0.18) cc = col[2];
+        if (l === 2 && b === 0 && hash2(x >> 2, y >> 2, sd + 1) < 0.08) cc = col[2];
         if (dep < 1.2) cc = col[1];
         const i = (y * W + x) * 4; d[i] = cc[0]; d[i + 1] = cc[1]; d[i + 2] = cc[2]; d[i + 3] = 255;
       }
@@ -509,6 +565,40 @@ function buildMountains() {
       c.baseColor = defs[b][l][0];
       SPR.mtn[b][l] = c;
     }
+  }
+}
+// Tileable mid-distance forest, kept separate from the rock silhouettes.
+function buildForest() {
+  SPR.forest = [];
+  for (let layer = 0; layer < 2; layer++) {
+    const p = new Pix(512, 220), r = mulberry32(915 + layer);
+    const bark = layer ? '#477969' : '#759b9b';
+    const leaves = layer ? ['#427c68', '#548e73', '#69a080', null] : ['#6b9696', '#7ba5a0', '#8eb3a9', null];
+    for (let n = 0; n < 14; n++) {
+      const x = n * 38 + 8 + (r() * 16 | 0), height = 65 + (r() * 115 | 0), top = 220 - height;
+      p.line(x, 219, x - 3, top + 15, bark, 3);
+      for (let side = -1; side <= 1; side += 2) {
+        p.line(x, top + 65, x + side * 18, top + 38, bark, 2);
+        const clump = leafBlob(42, 28, leaves, r, 8, { rmin: 5, rvar: 6 });
+        for (let y = 0; y < clump.h; y++) for (let xx = 0; xx < clump.w; xx++) {
+          const c = clump.get(xx, y); if (c) p.set((x + side * 18 - 21 + xx + 512) % 512, top + 20 + y, c);
+        }
+      }
+      const crown = leafBlob(56, 40, leaves, r, 12, { rmin: 6, rvar: 7 });
+      for (let y = 0; y < crown.h; y++) for (let xx = 0; xx < crown.w; xx++) {
+        const c = crown.get(xx, y); if (c) p.set((x - 28 + xx + 512) % 512, top - 8 + y, c);
+      }
+    }
+    // Root every trunk in a continuous, irregular forest floor. The bottom
+    // strip also tiles downwards when the camera descends below this layer.
+    for (let x = 0; x < p.w; x++) {
+      const ground = 177 + Math.round(Math.sin(x * Math.PI / 128) * 5 + Math.sin(x * Math.PI / 32) * 2);
+      for (let y = ground; y < p.h; y++) {
+        const h = hash2(x >> 1, (y - 188) & 31, layer + 601);
+        p.set(x, y, y < ground + 2 ? leaves[2] : h < 0.22 ? leaves[0] : leaves[1]);
+      }
+    }
+    SPR.forest.push(p.canvas());
   }
 }
 // ---- title logo: chunky letters built out of little dirt-and-grass cells ----

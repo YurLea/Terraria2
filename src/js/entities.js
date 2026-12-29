@@ -60,7 +60,8 @@ class Entity {
   // gravity, liquid drag, tile collision, world bounds
   physics() {
     const l = liquidAt(Math.floor(this.cx / TS), Math.floor(this.cy / TS)), was = this.inLiq;
-    this.inLiq = (l & 15) >= 3 ? ((l & 16) ? 2 : 1) : 0;
+    const liquidTop = (Math.floor(this.cy / TS) + 1) * TS - (l & 15) * 2;
+    this.inLiq = (l & 15) && this.cy >= liquidTop ? ((l & 16) ? 2 : 1) : 0;
     if (this.inLiq && !was && Math.abs(this.vy) > 2.5 && onScreen(this.cx, this.cy, 40)) { Snd.play('splash'); burst(this.cx, this.y + this.h, this.inLiq === 2 ? '#ffb040' : '#9ac4ff', 8, 2.2); }
     if (this.grav) { this.vy += this.inLiq ? this.grav * 0.35 : this.grav; const mf = this.inLiq ? 3 : CFG.MAX_FALL; if (this.vy > mf) this.vy = Math.max(mf, this.vy - 1); }
     if (this.inLiq) this.vx *= 0.9;
@@ -366,7 +367,7 @@ class Enemy extends Entity {
       const s = SPR.makeSlime(d.col), sy = this.onGround ? 1 - 0.14 * Math.max(0, (16 - this.timer) / 16) : 1.14, sx = 1 / sy, w = Math.round(16 * sx), h = Math.round(12 * sy);
       img(s, snap(this.cx - w / 2), y + this.h - h + 1, w, h);
     } else if (d.ai === 'walker') {
-      drawHumanoid(ctx, this.cx, y + this.h, this.dir, d.look, { walk: this.walk, air: !this.onGround, arm: this.throwT > 0 ? 2.8 - this.throwT * 0.15 : null, flash: fl });
+      drawHumanoid(ctx, this.cx, y + this.h, this.dir, d.look, { walk: this.walk, air: !this.onGround, vy: this.vy, swim: this.inLiq, time: G.tick, arm: this.throwT > 0 ? 2.8 - this.throwT * 0.15 : null, flash: fl });
     } else if (d.ai === 'bat') {
       const s = SPR.bat[(this.anim >> 3) & 1]; ctx.save(); ctx.translate(snap(this.cx), snap(this.cy)); ctx.scale(this.dir, 1); img(s, -9, -6, 18, 12); ctx.restore();
     } else if (d.ai === 'flyer') {

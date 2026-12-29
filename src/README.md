@@ -8,6 +8,24 @@ Vanilla JavaScript + Canvas 2D. No libraries, no image/font/audio files — ever
 Open `index.html` in a browser (double-click works; the scripts are plain `<script>` files, no build step).
 Or serve the folder with any static server.
 
+## Regression checks
+
+Run `npm test` from the repository root (Node.js 18+; no dependencies needed).
+The liquid tests cover volume conservation, settling, draining after mining,
+thin films, solid barriers, water/lava reactions, lighting updates and queue budgets.
+Liquid enclosed by a newly placed solid block is retained until the block is removed.
+
+## Visual rendering
+
+Terrain uses 16-pixel tiles with cardinal and diagonal edge masks. Natural
+inside corners are rounded; changes invalidate all eight adjacent chunk edges.
+Characters have a 14 × 40 collision box (2.5 tiles tall, fitting a three-tile
+door). Their head retains native pixels while the torso and legs are lengthened.
+Walking, rising/falling, swimming and climbing have separate poses. Rotated
+limbs are rasterized before scaling to retain the pixel-art silhouette.
+Plants and tree crowns animate on the simulation clock; cached backgrounds
+combine mountain and forest parallax layers with clustered clouds.
+
 ## Controls
 
 | Key | Action |

@@ -38,7 +38,7 @@ const NPCS = {
 const NPC_ORDER = ['guide', 'merchant', 'nurse', 'smith', 'mystic'];
 class NPC extends Entity {
   constructor(type, x, y, name) {
-    super(x, y, 12, 28);
+    super(x, y, 14, 40);
     this.type = type; this.d = NPCS[type]; this.name = name || pick(this.d.names);
     this.hp = this.maxHp = 250; this.def = 8; this.canStep = true; this.passDoors = true;
     this.home = null; this.homeKey = -1; this.timer = rndi(60, 200); this.want = 0; this.walk = -1; this.atkT = 0; this.swing = 0; this.say = ''; this.sayT = 0; this.away = 0; this.greetT = rndi(300, 900);
@@ -85,7 +85,7 @@ class NPC extends Entity {
     if (this.onGround && this.hitWall && want) this.vy = -6.3;
     if (this.inLiq) this.vy -= 0.5;
     if (this.inLiq === 2 && G.tick % 30 === 0) this.hurt(30, 0, -2);
-    this.walk = this.onGround && Math.abs(this.vx) > 0.2 ? ((this.walk < 0 ? 0 : this.walk) + Math.abs(this.vx) * 0.045) % 1 : -1;
+    this.walk = this.onGround && Math.abs(this.vx) > 0.2 ? ((this.walk < 0 ? 0 : this.walk) + Math.abs(this.vx) / 36) % 1 : -1;
     if (this.y > World.h * TS) this.hurt(9999, 0, 0);
   }
   speak(s) { this.say = s; this.sayT = 200; }
@@ -101,7 +101,7 @@ class NPC extends Entity {
   }
   draw() {
     const sw = this.swing > 0;
-    drawHumanoid(ctx, this.cx, this.y + this.h + this.stepVis, this.dir, this.d.look, { walk: this.walk, air: !this.onGround, arm: sw ? lerp(3.3, 0.5, 1 - this.swing / 14) : null, item: sw && this.d.weapon ? SPR.icon[this.d.weapon] : null, flash: this.flash > 0 });
+    drawHumanoid(ctx, this.cx, this.y + this.h + this.stepVis, this.dir, this.d.look, { world: true, walk: this.walk, air: !this.onGround, vy: this.vy, swim: this.inLiq, time: G.tick, arm: sw ? lerp(3.3, 0.5, 1 - this.swing / 14) : null, item: sw && this.d.weapon ? SPR.icon[this.d.weapon] : null, flash: this.flash > 0 });
     const m = mouseWorld(), hov = m.x > this.x - 4 && m.x < this.x + this.w + 4 && m.y > this.y - 4 && m.y < this.y + this.h + 4;
     if (this.sayT > 0) { // speech bubble
       const w = Font.width(this.say) + 8, bx = Math.round(this.cx - w / 2), by = Math.round(this.y - 22);
