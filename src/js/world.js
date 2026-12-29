@@ -118,7 +118,39 @@ function renderChunk(c) {
       if (wl && !(d && d.opaque && m === 15)) {
         const wc = (n, j) => n === -1 || isBlock[n] || walls[j] ? 1 : 0;
         const wm = wc(nU, i - W) | (wc(nR, i + 1) << 1) | (wc(nD, i + W) << 2) | (wc(nL, i - 1) << 3);
-        TileAtlas.draw(g, TileAtlas.get(128 + wl, wm, 0, v & 1), px, py);
+        const wd = WD[wl];
+        let wcorn = 0;
+        if (wd && wd.natural) {
+          const diag = (dx, dy) => { const gx = x + dx, gy = y + dy; return gx < 0 || gy < 0 || gx >= W || gy >= H || isBlock[tiles[gy * W + gx]] || walls[gy * W + gx] !== 0; };
+          if ((wm & 9) === 9 && !diag(-1, -1)) wcorn |= 1;
+          if ((wm & 3) === 3 && !diag(1, -1)) wcorn |= 2;
+          if ((wm & 6) === 6 && !diag(1, 1)) wcorn |= 4;
+          if ((wm & 12) === 12 && !diag(-1, 1)) wcorn |= 8;
+        }
+        TileAtlas.draw(g, TileAtlas.get(128 + wl, wm, 0, v, wcorn), px, py);
+        // Same irregular edge as foreground blocks, between two different
+        // natural walls: a wiggly strip of the neighbour wall's colours
+        // inside this wall instead of a perfectly straight border.
+        if (wd && wd.natural) {
+          const nws = [y > 0 ? walls[i - W] : 0, x < W - 1 ? walls[i + 1] : 0, y < H - 1 ? walls[i + W] : 0, x > 0 ? walls[i - 1] : 0];
+          const nts = [nU, nR, nD, nL];
+          for (let s = 0; s < 4; s++) {
+            const nw = nws[s], nd = nw ? WD[nw] : null;
+            if (!nd || nw === wl || !nd.natural || isBlock[nts[s]]) continue;
+            const pal = nd.pal;
+            let dep = 1 + ((hash2(x, y, wl * 7 + s * 131) * 2) | 0);
+            for (let k2 = 0; k2 < 16; k2++) {
+              if (hash2(x * 16 + k2, y * 16 + s, wl * 17 + s * 57) < 0.45) dep = clamp(dep + (hash2(x + k2 * 3, y + s * 29, wl * 13 + s) < 0.5 ? -1 : 1), 0, 3);
+              for (let k = 0; k < dep; k++) {
+                g.fillStyle = k === dep - 1 ? pal[3] : (hash2(x * 31 + k2 * 7, y * 17 + k * 3, nw * 3 + s * 71) < 0.3 ? pal[0] : pal[1]);
+                if (s === 0) g.fillRect(px + k2, py + k, 1, 1);
+                else if (s === 1) g.fillRect(px + 15 - k, py + k2, 1, 1);
+                else if (s === 2) g.fillRect(px + k2, py + 15 - k, 1, 1);
+                else g.fillRect(px + k, py + k2, 1, 1);
+              }
+            }
+          }
+        }
       }
       if (!d) continue;
       switch (d.kind) {

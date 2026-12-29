@@ -178,13 +178,53 @@ function buildTileSprite(id, mask, bl, v, corners = 0) {
   }
   return out;
 }
-function buildWallSprite(wid, mask, v) {
+function buildWallSprite(wid, mask, v, corners = 0) {
   const d = WD[wid], p = new Pix(16, 16);
   paintArt(p, d.art, d.pal, mulberry32(wid * 5381 + v * 7717 + 3), v);
   const ec = d.pal[3];
-  if (!(mask & 1)) p.rect(0, 0, 16, 1, ec); if (!(mask & 2)) p.rect(15, 0, 1, 16, ec);
-  if (!(mask & 4)) p.rect(0, 15, 16, 1, ec); if (!(mask & 8)) p.rect(0, 0, 1, 16, ec);
-  return p;
+  if (!d.natural) {
+    // man-made walls (planks, bricks, glass) keep crisp straight edges
+    if (!(mask & 1)) p.rect(0, 0, 16, 1, ec); if (!(mask & 2)) p.rect(15, 0, 1, 16, ec);
+    if (!(mask & 4)) p.rect(0, 15, 16, 1, ec); if (!(mask & 8)) p.rect(0, 0, 1, 16, ec);
+    return p;
+  }
+  // Natural walls get the same irregular silhouette as natural blocks:
+  // random 1-2px notches along exposed sides, dark outline following the
+  // wiggly contour, instead of a perfectly straight grid-aligned edge.
+  const r = mulberry32(wid * 31 + mask * 977 + v * 613 + 5);
+  const U = !(mask & 1), Rr = !(mask & 2), D = !(mask & 4), L = !(mask & 8);
+  const iT = new Int8Array(16), iB = new Int8Array(16), iL = new Int8Array(16), iR = new Int8Array(16);
+  // Walls span wide flat areas, so their notches are a touch deeper and more
+  // frequent than blocks' — otherwise long straight edges still read straight.
+  const prof = (arr, on, c0, c1) => {
+    if (!on) return;
+    for (let i = 2; i < 13; i++) if (r() < 0.26) { const n = 2 + (r() * 3 | 0), dep = r() < 0.3 ? 3 : r() < 0.55 ? 2 : 1; for (let k = 0; k < n && i + k < 14; k++) arr[i + k] = dep; i += n + 2; }
+    if (c0) { arr[0] = 2; arr[1] = Math.max(arr[1], 1); } if (c1) { arr[15] = 2; arr[14] = Math.max(arr[14], 1); }
+  };
+  prof(iT, U, L, Rr); prof(iB, D, L, Rr); prof(iL, L, U, D); prof(iR, Rr, U, D);
+  const inside = (x, y) => x >= iL[y] && x <= 15 - iR[y] && y >= iT[x] && y <= 15 - iB[x];
+  const ext = (x, y) => x < 0 ? L : x > 15 ? Rr : y < 0 ? U : y > 15 ? D : !inside(x, y);
+  const out = new Pix(16, 16);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    if (!inside(x, y)) continue;
+    let c = p.get(x, y);
+    if (ext(x - 1, y) || ext(x + 1, y) || ext(x, y - 1) || ext(x, y + 1)) c = ec;
+    else if (U && y === iT[x] + 1) c = d.pal[2];
+    else if (D && y === 14 - iB[x]) c = d.pal[0];
+    out.set(x, y, c);
+  }
+  // concave corners join silhouettes across stair steps, like blocks
+  if (corners) for (let corner = 0; corner < 4; corner++) {
+    if (!(corners & (1 << corner))) continue;
+    const right = corner === 1 || corner === 2, bottom = corner >= 2;
+    for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 4; dx++) {
+      const dist = dx + dy, x = right ? 15 - dx : dx, y = bottom ? 15 - dy : dy;
+      if (dist < 2) out.set(x, y, null);
+      else if (dist === 2) out.set(x, y, ec);
+      else if (dist === 3) out.set(x, y, d.pal[0]);
+    }
+  }
+  return out;
 }
 // Lazily-filled sprite atlas: key (id,mask,blend,variant) -> slot in 512x512 pages
 const TileAtlas = {
@@ -193,7 +233,7 @@ const TileAtlas = {
     const k = (((id * 16 + mask) * 16 + bl) * 4 + v) * 16 + corners; let s = this.map.get(k);
     if (s === undefined) {
       s = this.n++; const pg = s >> 10; if (!this.pages[pg]) this.pages[pg] = mkCanvas(512, 512);
-      const i = s & 1023, px = id >= 128 ? buildWallSprite(id - 128, mask, v) : buildTileSprite(id, mask, bl, v, corners);
+      const i = s & 1023, px = id >= 128 ? buildWallSprite(id - 128, mask, v, corners) : buildTileSprite(id, mask, bl, v, corners);
       px.blit(this.pages[pg][1], (i & 31) * 16, (i >> 5) * 16);
       this.map.set(k, s);
     }
