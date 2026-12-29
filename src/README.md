@@ -27,7 +27,9 @@ like the exposed silhouette against air — instead of a perfectly straight
 grid line, and that the strip stays next to the foreign block. Background
 walls get the same treatment: natural walls have a notched silhouette with a
 dark outline against empty background and an irregular colour strip against
-a different natural wall, while man-made walls stay crisp rectangles.
+a different natural wall, while man-made walls stay crisp rectangles. The
+title-screen backdrop renders its terrain strip with the same blend,
+corner and edge-strip treatment as in-world chunks.
 
 ## Visual rendering
 

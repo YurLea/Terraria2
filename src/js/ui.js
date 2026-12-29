@@ -356,6 +356,14 @@ const Menu = {
     ctx.setTransform(s, 0, 0, s, 0, 0);
     const c0 = Math.floor(scroll / TS), off = -(scroll % TS), rows = Math.ceil(gh / TS) + 1;
     const hgt = wx => Math.floor(rows * 0.8 + (vnoise(wx / 14, 0, 5) - 0.5) * 6 + (vnoise(wx / 5, 1, 6) - 0.5) * 2);
+    // tile id the backdrop generates at a given world column/row (0 = air),
+    // so neighbour-dependent rendering matches the tile being drawn
+    const mtile = (wx, r) => {
+      const hh = hgt(wx);
+      if (r < hh) return 0;
+      const mm = (r > hh ? 1 : 0) | (r >= hgt(wx + 1) ? 2 : 0) | 4 | (r >= hgt(wx - 1) ? 8 : 0);
+      return mm !== 15 ? T.GRASS : (r > hh + 4 + hash2(wx, r, 2) * 2 ? T.STONE : T.DIRT);
+    };
     for (let c = -4; c <= Math.ceil(gw / TS) + 4; c++) {
       const wx = c0 + c, h = hgt(wx), hl = hgt(wx - 1), hr = hgt(wx + 1), x = Math.round(c * TS + off);
       if (hash2(wx, 3, 9) < 0.1 && hl === h && hr === h) { // a tree
@@ -366,7 +374,29 @@ const Menu = {
       for (let r = h; r < rows; r++) {
         const m = (r > h ? 1 : 0) | (r >= hr ? 2 : 0) | 4 | (r >= hl ? 8 : 0), v = (hash2(wx, r, 7) * 3) | 0;
         const t = m !== 15 ? T.GRASS : (r > h + 4 + hash2(wx, r, 2) * 2 ? T.STONE : T.DIRT);
-        TileAtlas.draw(ctx, TileAtlas.get(t, m, 0, v), x, r * TS);
+        // same rendering as in-world chunks: atlas blend against dirt/grass,
+        // concave corners at surface steps, and irregular colour strips
+        // along borders with other materials
+        const td = TD[t];
+        let bl = 0;
+        if (td && td.blend) { const dn = n => n === T.DIRT || n === T.GRASS; bl = (dn(mtile(wx, r - 1)) ? 1 : 0) | (dn(mtile(wx + 1, r)) ? 2 : 0) | (dn(mtile(wx, r + 1)) ? 4 : 0) | (dn(mtile(wx - 1, r)) ? 8 : 0); }
+        let corners = 0;
+        if (td && td.round) {
+          if ((m & 9) === 9 && !mtile(wx - 1, r - 1)) corners |= 1;
+          if ((m & 3) === 3 && !mtile(wx + 1, r - 1)) corners |= 2;
+          if ((m & 6) === 6 && !mtile(wx + 1, r + 1)) corners |= 4;
+          if ((m & 12) === 12 && !mtile(wx - 1, r + 1)) corners |= 8;
+        }
+        TileAtlas.draw(ctx, TileAtlas.get(t, m, bl, v, corners), x, r * TS);
+        if (td && td.round && t !== T.GLASS) {
+          const nbs = [mtile(wx, r - 1), mtile(wx + 1, r), mtile(wx, r + 1), mtile(wx - 1, r)];
+          for (let s = 0; s < 4; s++) {
+            const nt = nbs[s], nd = nt ? TD[nt] : null;
+            if (!nd || nt === t || !isBlock[nt] || !nd.round || nt === T.GLASS || !nd.pal) continue;
+            if (td.blend && (nt === T.DIRT || nt === T.GRASS)) continue;
+            paintEdgeStrip(ctx, x, r * TS, nd.pal, s, wx, r, t, nt);
+          }
+        }
       }
     }
   },
