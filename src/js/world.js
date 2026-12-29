@@ -132,7 +132,33 @@ function renderChunk(c) {
             if ((m & 6) === 6 && !isBlock[tileAt(x + 1, y + 1)]) corners |= 4;
             if ((m & 12) === 12 && !isBlock[tileAt(x - 1, y + 1)]) corners |= 8;
           }
-          TileAtlas.draw(g, TileAtlas.get(t, m, bl, v, corners), px, py); break;
+          TileAtlas.draw(g, TileAtlas.get(t, m, bl, v, corners), px, py);
+          // Irregular edge against a *different* block, like the exposed
+          // silhouette against air but filled with the neighbour's colours:
+          // the boundary between two solids wiggles instead of being a
+          // perfectly straight grid line. (Atlas blend already paints
+          // blend-tiles against dirt/grass; man-made square tiles stay crisp.)
+          if (d.round && t !== T.GLASS) {
+            const nbs = [nU, nR, nD, nL];
+            for (let s = 0; s < 4; s++) {
+              const nt = nbs[s], nd = nt > 0 ? TD[nt] : null;
+              if (!nd || nt === t || !isBlock[nt] || !nd.round || nt === T.GLASS || !nd.pal) continue;
+              if (d.blend && (nt === T.DIRT || nt === T.GRASS)) continue;
+              const pal = nd.pal;
+              let dep = 1 + ((hash2(x, y, t * 7 + s * 131) * 2) | 0);
+              for (let i = 0; i < 16; i++) {
+                if (hash2(x * 16 + i, y * 16 + s, t * 17 + s * 57) < 0.45) dep = clamp(dep + (hash2(x + i * 3, y + s * 29, t * 13 + s) < 0.5 ? -1 : 1), 0, 3);
+                for (let k = 0; k < dep; k++) {
+                  g.fillStyle = k === dep - 1 ? pal[3] : (hash2(x * 31 + i * 7, y * 17 + k * 3, nt * 3 + s * 71) < 0.3 ? pal[0] : pal[1]);
+                  if (s === 0) g.fillRect(px + i, py + k, 1, 1);
+                  else if (s === 1) g.fillRect(px + 15 - k, py + i, 1, 1);
+                  else if (s === 2) g.fillRect(px + i, py + 15 - k, 1, 1);
+                  else g.fillRect(px + k, py + i, 1, 1);
+                }
+              }
+            }
+          }
+          break;
         }
         case 'tree':
           if (t === T.TREE) { const ty = meta[i] & 3; g.drawImage(meta[i] & 32 ? SPR.trunkBase[ty] : SPR.trunk[ty][v], px, py); }

@@ -20,7 +20,11 @@ texture to the bottom of the screen instead of a stretched single row, and
 that far mountain layers sit low enough for their faces to hide behind the
 nearer ridges instead of showing as grey patches in the valleys. Mountain
 faces keep their slope shading all the way down (no flat deep zone), so no
-contour line cuts across a valley where a nearer ridge ends.
+contour line cuts across a valley where a nearer ridge ends. The tile-edge
+tests check that the border between two different natural blocks is painted
+irregularly — a wiggly strip of the neighbour's colours inside the tile,
+like the exposed silhouette against air — instead of a perfectly straight
+grid line, and that the strip stays next to the foreign block.
 
 ## Visual rendering
 
