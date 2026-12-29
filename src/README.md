@@ -10,13 +10,24 @@ Or serve the folder with any static server.
 
 ## Play online (GitHub Pages)
 
-Every push to `main` publishes this folder to GitHub Pages via
-`.github/workflows/pages.yml`, so the game is playable at
-`https://<user>.github.io/<repo>/` — no build step, the workflow just uploads
-`src/` as the site. One-time setup: in the repository open
-**Settings → Pages → Build and deployment → Source** and pick **GitHub Actions**
-(or run `gh api -X POST repos/<user>/<repo>/pages -f build_type=workflow`).
-Afterwards the address is printed in the workflow run and under Settings → Pages.
+The game is playable at `https://<user>.github.io/<repo>/`.
+
+Two ways to publish it, and both work with the files in the repository:
+
+1. **Deploy from a branch (no setup beyond enabling Pages).**
+   **Settings → Pages → Source: Deploy from a branch → `main` / `/ (root)`.**
+   Pages then serves the repository root, whose `index.html` forwards to
+   `src/index.html`, so `/` opens the game and `/src/index.html` is the same page.
+   `/.nojekyll` keeps Jekyll out of the way.
+2. **GitHub Actions.** `.github/workflows/pages.yml` uploads `src/` as the site on
+   every push to `main`. Requires **Settings → Pages → Source: GitHub Actions**;
+   until that is set, the workflow run fails at the "Configure Pages" step with
+   *"Get Pages site failed / not configured to build using GitHub Actions"*.
+   Once it is set, `/` is `src/index.html` directly and the root redirect is unused.
+
+Changing the Pages source is a repository-settings action; the REST endpoint
+`PUT /repos/{owner}/{repo}/pages` needs a token with the Pages permission
+(GitHub App tokens without it answer `403 Resource not accessible by integration`).
 
 ## Regression checks
 
