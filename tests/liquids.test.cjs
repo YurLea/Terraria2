@@ -109,6 +109,39 @@ test('bulk-generated water above empty tiles starts falling after initialization
   assert.ok(g.World.liq.slice(8 * 12, 9 * 12).some(v => v > 0));
 });
 
+test('water re-wakes when the floor several tiles below it is mined out', () => {
+  const g = basin(12, 12);
+  for (let x = 1; x < 11; x++) g.setTile(x, 5, g.T.STONE);
+  for (let x = 1; x < 11; x++) put(g, x, 4, 8);
+  run(g); assert.equal(g.World.liqActive.length, 0);
+  // A shaft is opened under one column while the pool above stays settled
+  // (direct writes, as worldgen carving does), then the shaft floor is mined:
+  // the mined tile is three rows below the water, outside the old ±1 wake.
+  g.setTile(5, 7, g.T.STONE);
+  g.World.tiles[5 * 12 + 5] = 0; g.World.tiles[6 * 12 + 5] = 0;
+  run(g, 50);
+  assert.equal(g.World.liq[4 * 12 + 5], 8);
+  g.setTile(5, 7, g.T.AIR);
+  run(g, 800);
+  assert.equal(volume(g), 80);
+  assert.equal(g.World.liqActive.length, 0);
+  assert.ok(g.World.liq.slice(8 * 12).some(v => v > 0), 'water drained down the shaft');
+});
+
+test('water re-wakes when a neighbouring shaft floor is mined below a ledge', () => {
+  const g = basin(12, 12);
+  for (let x = 1; x < 11; x++) g.setTile(x, 5, g.T.STONE);
+  for (let x = 1; x < 11; x++) put(g, x, 4, 8);
+  run(g); assert.equal(g.World.liqActive.length, 0);
+  g.setTile(6, 7, g.T.STONE);
+  for (const [x, y] of [[5, 5], [5, 6], [6, 5], [6, 6]]) g.World.tiles[y * 12 + x] = 0;
+  g.setTile(6, 7, g.T.AIR);
+  run(g, 800);
+  assert.equal(volume(g), 80);
+  assert.equal(g.World.liqActive.length, 0);
+  assert.ok(g.World.liq.slice(8 * 12).some(v => v > 0), 'water drained down the shaft');
+});
+
 test('loading a save reactivates suspended water without mining a nearby block', () => {
   const g = basin();
   g.World.liq[2 * 12 + 5] = 8;
