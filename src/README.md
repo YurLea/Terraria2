@@ -8,6 +8,16 @@ Vanilla JavaScript + Canvas 2D. No libraries, no image/font/audio files — ever
 Open `index.html` in a browser (double-click works; the scripts are plain `<script>` files, no build step).
 Or serve the folder with any static server.
 
+## Play online (GitHub Pages)
+
+Every push to `main` publishes this folder to GitHub Pages via
+`.github/workflows/pages.yml`, so the game is playable at
+`https://<user>.github.io/<repo>/` — no build step, the workflow just uploads
+`src/` as the site. One-time setup: in the repository open
+**Settings → Pages → Build and deployment → Source** and pick **GitHub Actions**
+(or run `gh api -X POST repos/<user>/<repo>/pages -f build_type=workflow`).
+Afterwards the address is printed in the workflow run and under Settings → Pages.
+
 ## Regression checks
 
 Run `npm test` from the repository root (Node.js 18+; no dependencies needed).
