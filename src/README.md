@@ -11,9 +11,12 @@ Or serve the folder with any static server.
 ## Regression checks
 
 Run `npm test` from the repository root (Node.js 18+; no dependencies needed).
-The liquid tests cover volume conservation, settling, draining after mining,
-thin films, solid barriers, water/lava reactions, lighting updates and queue budgets.
+The liquid tests cover volume conservation, settling, draining after mining
+(including support removed several tiles below a settled pool), thin films,
+solid barriers, water/lava reactions, lighting updates and queue budgets.
 Liquid enclosed by a newly placed solid block is retained until the block is removed.
+The background tests check that every parallax layer is extended with its own
+texture to the bottom of the screen instead of a stretched single row.
 
 ## Visual rendering
 

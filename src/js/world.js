@@ -278,10 +278,23 @@ function initLiquids() {
   }
 }
 function wakeLiquid(x, y) {
-  const W = World.w, liq = World.liq, fl = World.liqFlag;
+  const W = World.w, liq = World.liq, fl = World.liqFlag, tiles = World.tiles;
+  const queue = (cx, cy) => { const i = cy * W + cx; if (liq[i] && !fl[i]) { fl[i] = 1; World.liqActive.push(i); } };
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue;
-    const i = ny * W + nx; if (liq[i] && !fl[i]) { fl[i] = 1; World.liqActive.push(i); }
+    queue(nx, ny);
+  }
+  // A change several tiles below a settled pool must still wake it: if the
+  // tiles directly under the water are already empty, a ±1 neighbourhood
+  // never reaches the surface cell, so scan up each neighbouring column
+  // through empty cells and wake the first liquid cell found.
+  for (let cx = x - 1; cx <= x + 1; cx++) {
+    if (cx < 0 || cx >= W) continue;
+    for (let ny = y - 1; ny >= 0; ny--) {
+      const i = ny * W + cx;
+      if (isSolidT[tiles[i]]) break;
+      if (liq[i]) { queue(cx, ny); break; }
+    }
   }
 }
 function updateLiquids() {
@@ -447,10 +460,13 @@ const Sky = {
         if (k > 0 && bw[b] < 0.02) return;
         const im = SPR.mtn[b][l]; t.globalAlpha = k === 0 ? 1 : clamp(bw[b] * 1.6, 0, 1);
         for (let x = ox; x < gw; x += 512) t.drawImage(im, Math.round(x), top);
-        // Extend the exact bottom edge, preserving column colours without
-        // repeating mountain silhouettes or introducing a flat-colour seam.
+        // Stretch the bottom strip of the sprite (not a single row) down to
+        // the screen edge: the layer's shading variation survives as strata,
+        // instead of one stretched row leaving a flat/striped void below the
+        // mountains that foreground trees appeared to float over. The stretch
+        // starts 64px above the sprite's bottom edge so no seam shows there.
         if (top + im.height < gh) for (let x = ox; x < gw; x += 512)
-          t.drawImage(im, 0, im.height - 1, 512, 1, Math.round(x), top + im.height, 512, gh - top - im.height);
+          t.drawImage(im, 0, im.height - 64, 512, 64, Math.round(x), top + im.height - 64, 512, gh - top - im.height + 64);
       });
       t.globalAlpha = 1;
     }
