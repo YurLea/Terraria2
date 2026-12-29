@@ -12,15 +12,26 @@ function game() {
     canvas: cv, fillStyle: '', globalAlpha: 1, globalCompositeOperation: 'source-over',
     fillRect() { }, clearRect() { }, setTransform() { },
     createLinearGradient: () => ({ addColorStop() { } }),
+    createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData(img) { cv._img = img; },
     drawImage(im, ...a) { draws.push({ im, a }); }
   });
   const mkCanvas = (w, h) => { const cv = { width: w, height: h }; cv._ctx = mkCtx(cv); return [cv, cv._ctx]; };
+  // Faithful copies of the pure helpers from core.js (hash/noise driving the sprites).
+  const hash2 = (x, y, s) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 0x85EBCA77); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const vnoise = (x, y, s) => {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = smooth(x - xi), fy = smooth(y - yi);
+    const a = hash2(xi, yi, s), b = hash2(xi + 1, yi, s), c = hash2(xi, yi + 1, s), d = hash2(xi + 1, yi + 1, s);
+    return lerp(lerp(a, b, fx), lerp(c, d, fx), fy);
+  };
+  const fbm = (x, y, s, o = 3) => { let v = 0, a = 0.5, t = 0; for (let i = 0; i < o; i++) { v += vnoise(x, y, s + i * 101) * a; t += a; a *= 0.5; x *= 2; y *= 2; } return v / t; };
   const context = vm.createContext({
     CFG: { DAY_TICKS: 86400, DAY_FRAC: 0.55, LIGHT_MAX: 32, SKY_DEPTH: 40 }, TS: 16,
     mkCanvas, mulberry32: () => () => 0.5, hashStr: () => 1,
-    clamp: (v, a, b) => Math.max(a, Math.min(b, v)), lerp: (a, b, t) => a + (b - a) * t,
-    smooth: t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); },
-    hash2: () => 0.5, hex2rgb: h => [0, 0, 0], mixHex: a => a,
+    clamp: (v, a, b) => Math.max(a, Math.min(b, v)), lerp, smooth, hash2, vnoise, fbm,
+    hex2rgb: h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }, mixHex: a => a,
     View: { gw: 800, gh: 450, scale: 2, ui: 2 },
     ctx: mkCtx({ width: 4000, height: 4000 }),
     G: { frame: 1, tick: 1 }, rnd: (a, b) => a, rndi: (a, b) => a
@@ -28,7 +39,7 @@ function game() {
   for (const file of ['data.js', 'sprites.js', 'world.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js', file), 'utf8'), context);
   }
-  const api = vm.runInContext('({ Sky, SPR, View })', context);
+  const api = vm.runInContext('({ Sky, SPR, View, buildMountains })', context);
   const img = (width, height) => ({ width, height });
   api.SPR.sun = img(32, 32); api.SPR.moon = img(24, 24);
   api.SPR.cloud = Array.from({ length: 6 }, () => img(88, 32));
@@ -66,6 +77,23 @@ test('lower background is textured even without forest layers (desert/snow)', ()
   assert.ok(ext.length > 0, 'mountain extension calls exist');
   for (const { a } of ext) assert.ok(a[3] >= 32, 'extension source is a whole strip, not a stretched row');
   assert.ok(Math.max(...ext.map(bottomOf)) >= 450, 'extension reaches the bottom of the screen');
+});
+
+test('mountain sprites have textured lower faces, not one flat colour', () => {
+  const g = game();
+  g.buildMountains();
+  for (const biome of g.SPR.mtn) for (const c of biome) {
+    const d = c._img.data, counts = new Map();
+    let tot = 0;
+    for (let y = 150; y < 180; y++) for (let x = 0; x < c.width; x++) {
+      const i = (y * c.width + x) * 4; if (!d[i + 3]) continue;
+      const k = d[i] + ',' + d[i + 1] + ',' + d[i + 2];
+      counts.set(k, (counts.get(k) || 0) + 1); tot++;
+    }
+    const modal = Math.max(...counts.values()) / tot;
+    assert.ok(counts.size >= 3, 'bottom strip uses several rock colours');
+    assert.ok(modal < 0.9, `no single flat colour dominates (modal share ${(modal * 100) | 0}%)`);
+  }
 });
 
 test('forest layers tile their ground strip to the screen edge', () => {
