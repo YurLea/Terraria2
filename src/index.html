@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Dirtlands</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated;image-rendering:crisp-edges;cursor:none;touch-action:none;outline:none}
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0"></canvas>
+<!-- Plain scripts (shared global scope) so the game runs straight from the file system, no server or build step. -->
+<script src="js/core.js"></script>      <!-- config, utils, noise, input, pixel font, audio synth -->
+<script src="js/data.js"></script>      <!-- tiles, walls, items, recipes -->
+<script src="js/sprites.js"></script>   <!-- procedural pixel art -->
+<script src="js/world.js"></script>     <!-- tile storage, chunk rendering, lighting, liquids, sky -->
+<script src="js/worldgen.js"></script>  <!-- seeded world generation -->
+<script src="js/entities.js"></script>  <!-- physics, particles, drops, projectiles, enemies, boss -->
+<script src="js/player.js"></script>    <!-- player, inventory, mining, building, crafting -->
+<script src="js/npc.js"></script>       <!-- town NPCs, housing, shops -->
+<script src="js/ui.js"></script>        <!-- HUD, inventory, menus, minimap -->
+<script src="js/save.js"></script>      <!-- IndexedDB persistence -->
+<script src="js/main.js"></script>      <!-- game states and main loop -->
+</body>
+</html>
