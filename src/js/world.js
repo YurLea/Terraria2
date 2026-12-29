@@ -99,6 +99,23 @@ function getChunk(cx, cy) {
   if (c.dirty) renderChunk(c);
   c.used = G.frame; return c;
 }
+// Wiggly 0-3px strip of a neighbour's palette colours along one tile edge,
+// darkest colour at the deepest pixel. Shared by foreground blocks,
+// background walls and the title-screen terrain so every border between two
+// different materials is irregular instead of a straight grid line.
+function paintEdgeStrip(g, px, py, pal, s, tx, ty, id, nid) {
+  let dep = 1 + ((hash2(tx, ty, id * 7 + s * 131) * 2) | 0);
+  for (let i = 0; i < 16; i++) {
+    if (hash2(tx * 16 + i, ty * 16 + s, id * 17 + s * 57) < 0.45) dep = clamp(dep + (hash2(tx + i * 3, ty + s * 29, id * 13 + s) < 0.5 ? -1 : 1), 0, 3);
+    for (let k = 0; k < dep; k++) {
+      g.fillStyle = k === dep - 1 ? pal[3] : (hash2(tx * 31 + i * 7, ty * 17 + k * 3, nid * 3 + s * 71) < 0.3 ? pal[0] : pal[1]);
+      if (s === 0) g.fillRect(px + i, py + k, 1, 1);
+      else if (s === 1) g.fillRect(px + 15 - k, py + i, 1, 1);
+      else if (s === 2) g.fillRect(px + i, py + 15 - k, 1, 1);
+      else g.fillRect(px + k, py + i, 1, 1);
+    }
+  }
+}
 function renderChunk(c) {
   const g = c.g, W = World.w, H = World.h, tiles = World.tiles, walls = World.walls, meta = World.meta;
   g.clearRect(0, 0, 256, 256); c.dirty = false; G.dbg.chunkRenders++;
@@ -137,18 +154,7 @@ function renderChunk(c) {
           for (let s = 0; s < 4; s++) {
             const nw = nws[s], nd = nw ? WD[nw] : null;
             if (!nd || nw === wl || !nd.natural || isBlock[nts[s]]) continue;
-            const pal = nd.pal;
-            let dep = 1 + ((hash2(x, y, wl * 7 + s * 131) * 2) | 0);
-            for (let k2 = 0; k2 < 16; k2++) {
-              if (hash2(x * 16 + k2, y * 16 + s, wl * 17 + s * 57) < 0.45) dep = clamp(dep + (hash2(x + k2 * 3, y + s * 29, wl * 13 + s) < 0.5 ? -1 : 1), 0, 3);
-              for (let k = 0; k < dep; k++) {
-                g.fillStyle = k === dep - 1 ? pal[3] : (hash2(x * 31 + k2 * 7, y * 17 + k * 3, nw * 3 + s * 71) < 0.3 ? pal[0] : pal[1]);
-                if (s === 0) g.fillRect(px + k2, py + k, 1, 1);
-                else if (s === 1) g.fillRect(px + 15 - k, py + k2, 1, 1);
-                else if (s === 2) g.fillRect(px + k2, py + 15 - k, 1, 1);
-                else g.fillRect(px + k, py + k2, 1, 1);
-              }
-            }
+            paintEdgeStrip(g, px, py, nd.pal, s, x, y, wl, nw);
           }
         }
       }
@@ -176,18 +182,7 @@ function renderChunk(c) {
               const nt = nbs[s], nd = nt > 0 ? TD[nt] : null;
               if (!nd || nt === t || !isBlock[nt] || !nd.round || nt === T.GLASS || !nd.pal) continue;
               if (d.blend && (nt === T.DIRT || nt === T.GRASS)) continue;
-              const pal = nd.pal;
-              let dep = 1 + ((hash2(x, y, t * 7 + s * 131) * 2) | 0);
-              for (let i = 0; i < 16; i++) {
-                if (hash2(x * 16 + i, y * 16 + s, t * 17 + s * 57) < 0.45) dep = clamp(dep + (hash2(x + i * 3, y + s * 29, t * 13 + s) < 0.5 ? -1 : 1), 0, 3);
-                for (let k = 0; k < dep; k++) {
-                  g.fillStyle = k === dep - 1 ? pal[3] : (hash2(x * 31 + i * 7, y * 17 + k * 3, nt * 3 + s * 71) < 0.3 ? pal[0] : pal[1]);
-                  if (s === 0) g.fillRect(px + i, py + k, 1, 1);
-                  else if (s === 1) g.fillRect(px + 15 - k, py + i, 1, 1);
-                  else if (s === 2) g.fillRect(px + i, py + 15 - k, 1, 1);
-                  else g.fillRect(px + k, py + i, 1, 1);
-                }
-              }
+              paintEdgeStrip(g, px, py, nd.pal, s, x, y, t, nt);
             }
           }
           break;
