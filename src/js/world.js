@@ -454,7 +454,11 @@ const Sky = {
     t.globalAlpha = 1;
     const order = [0, 1, 2].sort((a, b) => bw[b] - bw[a]);
     for (let l = 0; l < 3; l++) {
-      const pf = [0.06, 0.13, 0.26][l], top = Math.round(gh * 0.6 - [150, 122, 92][l] + (horizon - gh * 0.6) * [0.1, 0.2, 0.36][l]);
+      // Far layers sit lower than their ridges alone would suggest: shifting
+      // them down hides most of their flat faces behind the nearer ridges and
+      // the forest, so no grey valley patches show between the backgrounds —
+      // only the distant peaks themselves remain visible above the near ridges.
+      const pf = [0.06, 0.13, 0.26][l], top = Math.round(gh * 0.6 - [105, 100, 92][l] + (horizon - gh * 0.6) * [0.1, 0.2, 0.36][l]);
       const ox = -(((camx * pf) % 512) + 512) % 512;
       order.forEach((b, k) => {
         if (k > 0 && bw[b] < 0.02) return;
