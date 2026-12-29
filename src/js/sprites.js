@@ -553,9 +553,10 @@ function buildMountains() {
       for (let x = 0; x < W + 64; x++) top[x] = H - 30 - hf(x) * amp - (l === 2 && b === 0 ? Math.abs(Math.sin(x * 0.9)) * 3 + hash2(x, 0, sd) * 2 : 0);
       for (let x = 0; x < W; x++) for (let y = Math.max(0, Math.floor(top[x])); y < H; y++) {
         const dep = y - top[x], sk = x + Math.floor(dep * 0.45), lit = top[(sk + 3) % (W + 60)] > top[(sk + W - 3) % W] ? 0 : 1;
-        let cc = col[0];
-        if (dep < 70) cc = (top[(sk + 2) % (W + 60)] < top[sk % (W + 60)]) ? col[1] : col[2];
-        if (dep > 55 + hash2(x >> 3, y >> 3, sd) * 20) cc = col[0];
+        // Slope facets continue over the whole face: switching to a flat base
+        // colour below a depth threshold drew a visible scalloped contour
+        // across valleys where nearer ridges did not cover the far layer.
+        let cc = (top[(sk + 2) % (W + 60)] < top[sk % (W + 60)]) ? col[1] : col[2];
         if (col[3] && dep < (H - 60 - top[x]) * 0.35 - 6 + hash2(x >> 1, 0, sd) * 5) cc = col[3];
         if (l === 2 && b === 0 && hash2(x >> 2, y >> 2, sd + 1) < 0.08) cc = col[2];
         if (dep < 1.2) cc = col[1];

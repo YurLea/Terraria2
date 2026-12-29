@@ -79,6 +79,23 @@ test('lower background is textured even without forest layers (desert/snow)', ()
   assert.ok(Math.max(...ext.map(bottomOf)) >= 450, 'extension reaches the bottom of the screen');
 });
 
+test('mountain faces keep slope shading to the bottom, with no flat deep zone', () => {
+  const g = game();
+  g.buildMountains();
+  for (const biome of g.SPR.mtn) for (const c of biome) {
+    const d = c._img.data, counts = new Map();
+    let tot = 0;
+    for (let y = 150; y < 180; y++) for (let x = 0; x < c.width; x++) {
+      const i = (y * c.width + x) * 4; if (!d[i + 3]) continue;
+      const k = d[i] + ',' + d[i + 1] + ',' + d[i + 2];
+      counts.set(k, (counts.get(k) || 0) + 1); tot++;
+    }
+    const modal = Math.max(...counts.values()) / tot;
+    assert.ok(counts.size >= 2, 'bottom strip keeps facet shading (no single flat colour)');
+    assert.ok(modal < 0.9, `no flat colour dominates the lower face (modal share ${(modal * 100) | 0}%)`);
+  }
+});
+
 test('far mountain layers are drawn lower than the nearer ones', () => {
   const g = game();
   g.Sky.draw(1000, 0, 120, [1, 0, 0], 0.25, null);
