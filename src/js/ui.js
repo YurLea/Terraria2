@@ -325,6 +325,8 @@ const Menu = {
   go(s) { this.back.push(this.screen); this.screen = s; this.confirm = null; this.focus = null; this.scroll = 0; },
   pop() { this.screen = this.back.pop() || 'main'; this.confirm = null; this.focus = null; },
   over(x, y, w, h) { return this.mx >= x && this.mx < x + w && this.my >= y && this.my < y + h; },
+  // biggest integer pixel scale (1..2) at which the title logo still fits the screen
+  logoScale(uw) { return clamp(Math.floor((uw - 24) / SPR.logo.width), 1, 2); },
   button(label, cx, y, sc = 2, col = '#e8e8f0') {
     const w = Font.width(label) * sc, ov = this.over(cx - w / 2 - 6, y - 3, w + 12, 9 * sc + 4);
     text(ctx, label, cx, y, ov ? '#ffe890' : col, 0.5, sc);
@@ -436,7 +438,7 @@ const Menu = {
     this.drawBackdrop();
     ctx.setTransform(u, 0, 0, u, 0, 0); this.mx = Input.mx / u; this.my = Input.my / u;
     const sc = this.screen;
-    if (sc === 'main' || sc === 'gen') { const lg = SPR.logo, k = UW >= 560 ? 2 : 1; ctx.drawImage(lg, Math.round(cx - lg.width * k / 2), Math.round(14 + Math.sin(G.frame * 0.03) * 3), lg.width * k, lg.height * k); }
+    if (sc === 'main' || sc === 'gen') { const lg = SPR.logo, k = this.logoScale(UW); ctx.drawImage(lg, Math.round(cx - lg.width * k / 2), Math.round(14 + Math.sin(G.frame * 0.03) * 3), lg.width * k, lg.height * k); }
     else { ctx.fillStyle = 'rgba(6,8,24,0.45)'; ctx.fillRect(0, 0, UW, UH); }
     const title = s => text(ctx, s, cx, 22, '#ffe890', 0.5, 2);
     if (sc === 'main') {
@@ -499,7 +501,7 @@ const Menu = {
     else if (sc === 'controls') { title('Controls'); this.drawControls(cx, 52); }
     else if (sc === 'credits') {
       title('Credits');
-      ['DIRTLANDS', '', 'A tiny sandbox made entirely of code:', 'every tile, creature, letter and sound', 'is generated when the game starts.', '', 'No image, font or audio files were used.', '', 'Dig deep. Build something. Mind the eye.']
+      ['EXPLORRARIA', '', 'A tiny sandbox made entirely of code:', 'every tile, creature, letter and sound', 'is generated when the game starts.', '', 'No image, font or audio files were used.', '', 'Dig deep. Build something. Mind the eye.']
         .forEach((s, i) => text(ctx, s, cx, 60 + i * 13, i === 0 ? '#74d655' : '#e8e8f0', 0.5));
       if (this.button('Back', cx, UH - 44)) this.pop();
     }
