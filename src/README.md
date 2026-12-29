@@ -24,7 +24,10 @@ contour line cuts across a valley where a nearer ridge ends. The tile-edge
 tests check that the border between two different natural blocks is painted
 irregularly — a wiggly strip of the neighbour's colours inside the tile,
 like the exposed silhouette against air — instead of a perfectly straight
-grid line, and that the strip stays next to the foreign block.
+grid line, and that the strip stays next to the foreign block. Background
+walls get the same treatment: natural walls have a notched silhouette with a
+dark outline against empty background and an irregular colour strip against
+a different natural wall, while man-made walls stay crisp rectangles.
 
 ## Visual rendering
 
