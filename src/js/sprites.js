@@ -556,6 +556,13 @@ function buildMountains() {
         let cc = col[0];
         if (dep < 70) cc = (top[(sk + 2) % (W + 60)] < top[sk % (W + 60)]) ? col[1] : col[2];
         if (dep > 55 + hash2(x >> 3, y >> 3, sd) * 20) cc = col[0];
+        // Rock grain: deep faces (the lower valleys of the far layers) used to be
+        // one flat colour, reading as an undrawn grey patch between nearer
+        // ridges. Dark/light flecks in 4px blocks break up both the deep zone
+        // and the broad slope facets above it; snow caps below paint over them.
+        const grain = hash2(x >> 2, y >> 2, sd + 31), fleck = dep > 60 ? 0.16 : 0.08;
+        if (dep > 3 && grain < fleck) cc = col[2];
+        else if (dep > 3 && grain > 1 - fleck * 0.4) cc = col[1];
         if (col[3] && dep < (H - 60 - top[x]) * 0.35 - 6 + hash2(x >> 1, 0, sd) * 5) cc = col[3];
         if (l === 2 && b === 0 && hash2(x >> 2, y >> 2, sd + 1) < 0.08) cc = col[2];
         if (dep < 1.2) cc = col[1];
