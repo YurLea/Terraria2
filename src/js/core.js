@@ -1,6 +1,6 @@
 'use strict';
 /* =====================================================================================
-   DIRTLANDS - a single-file 2D sandbox survival game. All art and sound are procedural.
+   EXPLORRARIA - a single-file 2D sandbox survival game. All art and sound are procedural.
    Sections: CONFIG, UTIL, INPUT, FONT, AUDIO, DATA (tiles/walls/items/recipes), SPRITES,
              WORLD, LIGHTING, LIQUIDS, WORLDGEN, PHYSICS, ENTITIES, PLAYER, NPCS, UI,
              SAVE/LOAD, MAIN LOOP.

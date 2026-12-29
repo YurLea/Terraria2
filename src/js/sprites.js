@@ -644,13 +644,20 @@ function buildForest() {
 }
 // ---- title logo: chunky letters built out of little dirt-and-grass cells ----
 function buildLogo() {
-  const word = 'DIRTLANDS', CS = 4, cells = [];
+  const word = 'EXPLORRARIA', CS = 4, cells = [];
   let cw = 0;
-  for (const ch of word) { const gl = Font.glyphs[ch]; for (let j = 0; j < 7; j++) for (let i = 0; i < gl.w; i++) if ((gl.rows[j] || '')[i] === '#') { cells.push([cw + i, j]); cells.push([cw + i + 1, j]); } cw += gl.w + 2; }
-  const gw = cw, on = new Uint8Array(gw * 9);
-  for (const [x, y] of cells) on[(y + 1) * gw + x] = 1;
-  const p = new Pix(gw * CS + 6, 9 * CS + 6), dp = TD[T.DIRT].pal, gp = TD[T.GRASS].grass;
-  for (let y = 0; y < 9; y++) for (let x = 0; x < gw; x++) if (on[y * gw + x]) {
+  for (const ch of word) {
+    const gl = Font.glyphs[ch];
+    // glyph rows are 7 tall for capitals; lowercase letters sit on the same
+    // baseline and some (p, g, y, q) drop 2 more rows below it
+    for (let j = 0; j < gl.rows.length; j++) for (let i = 0; i < gl.w; i++) if ((gl.rows[j] || '')[i] === '#') { cells.push([cw + i, j]); cells.push([cw + i + 1, j]); }
+    cw += gl.w + 2;
+  }
+  // one empty row of padding above the letters, plus room for descenders
+  const gw = cw, CH = 10, on = new Uint8Array(gw * CH);
+  for (const [x, y] of cells) if (y + 1 < CH) on[(y + 1) * gw + x] = 1;
+  const p = new Pix(gw * CS + 6, CH * CS + 6), dp = TD[T.DIRT].pal, gp = TD[T.GRASS].grass;
+  for (let y = 0; y < CH; y++) for (let x = 0; x < gw; x++) if (on[y * gw + x]) {
     const up = y > 0 && on[(y - 1) * gw + x];
     for (let j = 0; j < CS; j++) for (let i = 0; i < CS; i++) {
       const px = 3 + x * CS + i, py = 3 + y * CS + j, h = hash2(px, py, 12);
@@ -660,5 +667,5 @@ function buildLogo() {
     }
   }
   p.outline('#1a120c'); p.outline('#f4e8c8'); p.outline('#1a120c');
-  SPR.logo = p.canvas();
+  SPR.logo = p.canvas(); SPR.logoWord = word;
 }
