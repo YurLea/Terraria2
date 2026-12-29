@@ -79,7 +79,7 @@ test('lower background is textured even without forest layers (desert/snow)', ()
   assert.ok(Math.max(...ext.map(bottomOf)) >= 450, 'extension reaches the bottom of the screen');
 });
 
-test('mountain sprites have textured lower faces, not one flat colour', () => {
+test('mountain faces keep slope shading to the bottom, with no flat deep zone', () => {
   const g = game();
   g.buildMountains();
   for (const biome of g.SPR.mtn) for (const c of biome) {
@@ -91,9 +91,22 @@ test('mountain sprites have textured lower faces, not one flat colour', () => {
       counts.set(k, (counts.get(k) || 0) + 1); tot++;
     }
     const modal = Math.max(...counts.values()) / tot;
-    assert.ok(counts.size >= 3, 'bottom strip uses several rock colours');
-    assert.ok(modal < 0.9, `no single flat colour dominates (modal share ${(modal * 100) | 0}%)`);
+    assert.ok(counts.size >= 2, 'bottom strip keeps facet shading (no single flat colour)');
+    assert.ok(modal < 0.9, `no flat colour dominates the lower face (modal share ${(modal * 100) | 0}%)`);
   }
+});
+
+test('far mountain layers are drawn lower than the nearer ones', () => {
+  const g = game();
+  g.Sky.draw(1000, 0, 120, [1, 0, 0], 0.25, null);
+  // Whole-sprite draws are the 3-argument forms (im, dx, dy); dy is the layer top.
+  const tops = g.SPR.mtn[0].map(im => {
+    const call = g.draws.find(d => d.im === im && d.a.length === 2);
+    assert.ok(call, 'layer drawn');
+    return call.a[1];
+  });
+  assert.ok(tops[0] > tops[1] && tops[1] > tops[2],
+    `far layers sit lower on screen (tops ${tops.join(', ')}) so their flat faces hide behind nearer ridges`);
 });
 
 test('forest layers tile their ground strip to the screen edge', () => {

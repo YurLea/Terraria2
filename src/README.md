@@ -17,8 +17,14 @@ solid barriers, water/lava reactions, lighting updates and queue budgets.
 Liquid enclosed by a newly placed solid block is retained until the block is removed.
 The background tests check that every parallax layer is extended with its own
 texture to the bottom of the screen instead of a stretched single row, and
-that mountain sprites carry rock grain so valley faces between nearer ridges
-are not one flat colour.
+that far mountain layers sit low enough for their faces to hide behind the
+nearer ridges instead of showing as grey patches in the valleys. Mountain
+faces keep their slope shading all the way down (no flat deep zone), so no
+contour line cuts across a valley where a nearer ridge ends. The tile-edge
+tests check that the border between two different natural blocks is painted
+irregularly — a wiggly strip of the neighbour's colours inside the tile,
+like the exposed silhouette against air — instead of a perfectly straight
+grid line, and that the strip stays next to the foreign block.
 
 ## Visual rendering
 
