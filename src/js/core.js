@@ -87,7 +87,11 @@ function resize() {
   cv.height = Math.max(200, Math.floor(innerHeight * View.dpr));
   View.w = cv.width; View.h = cv.height;
   View.ui = Math.max(1, Math.floor(Math.min(View.w / 640, View.h / 360)));
-  View.scale = Settings.zoom > 0 ? Settings.zoom : Math.max(2, Math.round(View.h / 450));
+  // Sprites are drawn small, close to the original game: one art pixel per
+  // device pixel on a normal display (16 px per tile), and it only grows on
+  // very tall screens so the amount of visible world stays about the same.
+  const base = Math.max(1, View.dpr | 0);
+  View.scale = Settings.zoom > 0 ? Settings.zoom : clamp(Math.round(View.h / 900), base, base * 2);
   View.uw = View.w / View.ui; View.uh = View.h / View.ui;
   View.gw = View.w / View.scale; View.gh = View.h / View.scale;
   ctx.imageSmoothingEnabled = false;

@@ -125,9 +125,9 @@ TIERS.forEach(([m, nm, i]) => {
 item('wood_bow', 'Wooden Bow', { type: 'bow', stack: 1, icon: 'bow', mat: 'wood', dmg: 5, useTime: 28, speed: 8, value: 40 });
 item('iron_bow', 'Iron Bow', { type: 'bow', stack: 1, icon: 'bow', mat: 'iron', dmg: 9, useTime: 24, speed: 9.5, value: 900 });
 item('gold_bow', 'Gold Bow', { type: 'bow', stack: 1, icon: 'bow', mat: 'gold', dmg: 13, useTime: 20, speed: 11, value: 2400, rar: 1 });
-item('arrow', 'Wooden Arrow', { type: 'ammo', dmg: 4, value: 2, proj: 'arrow' });
-item('flaming_arrow', 'Flaming Arrow', { type: 'ammo', dmg: 7, value: 5, proj: 'fire_arrow', desc: 'Lights the way as it flies' });
-item('iron_arrow', 'Iron Arrow', { type: 'ammo', dmg: 9, value: 8, proj: 'iron_arrow' });
+item('arrow', 'Wooden Arrow', { type: 'ammo', icon: 'arrow', mat: 'wood', dmg: 4, value: 2, proj: 'arrow' });
+item('flaming_arrow', 'Flaming Arrow', { type: 'ammo', icon: 'fire_arrow', mat: 'wood', dmg: 7, value: 5, proj: 'fire_arrow', desc: 'Lights the way as it flies' });
+item('iron_arrow', 'Iron Arrow', { type: 'ammo', icon: 'arrow', mat: 'iron', dmg: 9, value: 8, proj: 'iron_arrow' });
 item('spark_wand', 'Spark Wand', { type: 'staff', stack: 1, icon: 'staff', mat: 'copper', glow: '#ffb040', dmg: 11, mana: 5, useTime: 22, speed: 7, proj: 'spark', value: 1200, rar: 1, desc: 'Flings a sizzling spark' });
 item('ember_staff', 'Ember Staff', { type: 'staff', stack: 1, icon: 'staff', mat: 'gold', glow: '#5af0d0', dmg: 22, mana: 8, useTime: 19, speed: 9, proj: 'ember', value: 4000, rar: 2, desc: 'Fires a piercing lumite bolt' });
 item('gazer_staff', 'Gazer Staff', { type: 'staff', stack: 1, icon: 'staff', mat: 'iron', glow: '#ff5078', dmg: 34, mana: 9, useTime: 15, speed: 10, proj: 'gaze', value: 12000, rar: 3, desc: 'The eye never blinks' });

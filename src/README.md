@@ -50,12 +50,21 @@ walls get the same treatment: natural walls have a notched silhouette with a
 dark outline against empty background and an irregular colour strip against
 a different natural wall, while man-made walls stay crisp rectangles. The
 title-screen backdrop renders its terrain strip with the same blend,
-corner and edge-strip treatment as in-world chunks.
+corner and edge-strip treatment as in-world chunks. The gameplay tests cover
+the rules behind the arrow/render crash, tool classes, doors and the default
+sprite scale: every item has an icon sprite, trees fall only to an axe, blocks
+only to a pickaxe, walls only to a hammer, a door needs nothing but a floor
+and toggles between solid and passable, and a shot arrow renders a full frame.
 
 ## Visual rendering
 
 Terrain uses 16-pixel tiles with cardinal and diagonal edge masks. Natural
 inside corners are rounded; changes invalidate all eight adjacent chunk edges.
+Sprites are drawn small, close to the original game: the automatic zoom is
+one art pixel per device pixel (16 px per tile), so twice as much world fits on
+screen as before and blocks, characters and items keep the same physical size
+on retina displays. `Settings.zoom` still overrides it.
+
 Characters have a 14 × 40 collision box (2.5 tiles tall, fitting a three-tile
 door). Their head retains native pixels while the torso and legs are lengthened.
 Walking, rising/falling, swimming and climbing have separate poses. Rotated
@@ -80,6 +89,12 @@ combine mountain and forest parallax layers with clustered clouds.
 | N | Mute |
 | F3 | Debug overlay (FPS, tile, chunk redraws, entities) |
 | Esc | Close windows / pause menu |
+
+Tools are class-locked: trees and cacti only come down to an axe, placed blocks
+only crack under a pickaxe (stronger ores need stronger picks), walls only under
+a hammer, and plants can be pulled by hand. Doors are crafted from planks at a
+workbench (or bought from the Guide), stand in a doorway of any height, and open
+and close with a right-click.
 
 Getting started: chop trees (axe) → craft a **Workbench** by hand → **Furnace** (stone, wood, torches) → smelt ore into bars → **Anvil** (5 iron bars) → metal tools and armor.
 A house is an enclosed room with player-placed background walls, a door, a torch, a table and a chair. The Guide's "Is this a house?" button tells you what is missing.

@@ -292,11 +292,19 @@ function buildSprites() {
     for (const x of [6, 23]) { R(g, '#b98a1c', x, 10, 3, 21); R(g, '#f0c83c', x, 10, 1, 21); R(g, O, x, 18, 3, 1); }
     R(g, O, 14, 15, 4, 7); R(g, '#f0c83c', 15, 16, 2, 5); R(g, '#b98a1c', 15, 19, 2, 1);
   });
+  // Doors read as a real object next to plank walls: dark frame, two recessed
+  // panels, iron hinges on the left and a brass handle on the right.
   F[T.DOOR] = mk(16, 48, g => {
-    R(g, O, 4, 0, 8, 48); R(g, W2, 5, 1, 6, 46); R(g, W3, 5, 1, 1, 46); R(g, W1, 7, 4, 3, 16); R(g, W1, 7, 27, 3, 16);
-    R(g, shade(W1, 0.8), 7, 4, 3, 1); R(g, shade(W1, 0.8), 7, 27, 3, 1); R(g, '#f0c83c', 9, 23, 1, 2);
+    R(g, O, 2, 0, 12, 48); R(g, shade(W1, 0.7), 3, 1, 10, 46); R(g, W2, 4, 2, 8, 44);
+    R(g, W3, 4, 2, 1, 44); R(g, W1, 4, 23, 8, 1);
+    for (const y of [5, 28]) { R(g, shade(W1, 0.55), 5, y, 6, 14); R(g, shade(W1, 1.25), 5, y, 6, 1); R(g, W3, 5, y, 1, 14); }
+    R(g, '#8a929e', 3, 6, 2, 2); R(g, '#8a929e', 3, 40, 2, 2); R(g, '#f0c83c', 10, 23, 2, 2); R(g, '#b98a1c', 11, 24, 1, 1);
+    R(g, W3, 4, 46, 8, 1);
   });
-  F[T.DOOR_OPEN] = mk(16, 48, g => { R(g, O, 0, 0, 4, 48); R(g, W1, 1, 1, 2, 46); R(g, W3, 1, 1, 1, 46); R(g, '#f0c83c', 2, 23, 1, 2); });
+  F[T.DOOR_OPEN] = mk(16, 48, g => {
+    R(g, O, 0, 0, 6, 48); R(g, shade(W1, 0.7), 1, 1, 4, 46); R(g, W2, 2, 2, 2, 44); R(g, W3, 2, 2, 1, 44);
+    R(g, '#8a929e', 1, 6, 1, 2); R(g, '#8a929e', 1, 40, 1, 2); R(g, '#f0c83c', 3, 23, 1, 2);
+  });
   F[T.BED] = mk(48, 32, g => {
     R(g, O, 0, 9, 6, 23); R(g, W2, 1, 10, 4, 21); R(g, W3, 1, 10, 1, 21); R(g, O, 42, 15, 6, 17); R(g, W2, 43, 16, 4, 15); R(g, W3, 43, 16, 1, 15);
     R(g, O, 5, 19, 38, 9); R(g, W1, 6, 25, 36, 2); R(g, '#e4e4ec', 6, 20, 36, 5);
@@ -437,7 +445,8 @@ function buildIcons() {
     chest(M) { const p = new Pix(16, 16); p.rect(4, 3, 8, 10, M[1]); p.rect(2, 3, 3, 4, M[1]); p.rect(11, 3, 3, 4, M[1]); p.rect(7, 3, 2, 1, null); p.rect(4, 3, 1, 10, M[2]); p.rect(2, 3, 1, 3, M[2]); p.rect(5, 11, 7, 1, M[0]); p.rect(11, 7, 1, 6, M[0]); p.rect(7, 5, 2, 5, M[0]); p.set(7, 5, M[2]); return p; },
     legs(M) { const p = new Pix(16, 16); p.rect(4, 2, 8, 3, M[1]); p.rect(4, 5, 3, 7, M[1]); p.rect(9, 5, 3, 7, M[1]); p.rect(4, 2, 1, 10, M[2]); p.rect(9, 5, 1, 7, M[2]); p.rect(3, 12, 4, 2, M[0]); p.rect(9, 12, 4, 2, M[0]); p.rect(4, 4, 8, 1, M[0]); return p; },
     bar(M) { const p = new Pix(16, 16); p.rect(4, 5, 9, 2, M[2]); p.rect(3, 7, 10, 4, M[1]); p.rect(3, 10, 10, 1, M[0]); p.rect(12, 7, 1, 4, M[0]); p.set(3, 5, null); p.set(5, 8, M[2]); p.set(6, 8, M[2]); return p; },
-    arrow(M) { const p = new Pix(16, 16); p.line(3, 12, 11, 4, HD[1]); p.rect(11, 2, 3, 3, M[1]); p.set(13, 2, M[2]); p.set(11, 4, M[0]); p.set(14, 1, M[2]); p.rect(2, 12, 2, 2, '#e8e8f0'); p.set(1, 13, '#d04848'); p.set(2, 14, '#d04848'); return p; }
+    arrow(M) { const p = new Pix(16, 16); p.line(3, 12, 11, 4, HD[1]); p.rect(11, 2, 3, 3, M[1]); p.set(13, 2, M[2]); p.set(11, 4, M[0]); p.set(14, 1, M[2]); p.rect(2, 12, 2, 2, '#e8e8f0'); p.set(1, 13, '#d04848'); p.set(2, 14, '#d04848'); return p; },
+    fire_arrow(M) { const p = make.arrow(M); p.disc(3, 11, 2.2, 'rgba(255,120,30,0.55)'); p.set(3, 12, '#ffb040'); p.set(2, 11, '#ff7a20'); p.set(4, 10, '#ffe890'); p.set(3, 9, '#ff9a30'); p.set(1, 12, '#ff7a20'); return p; }
   };
   const put = (id, p) => { p.outline(OL); SPR.icon[id] = p.canvas(); };
   for (const id in ITEMS) {
