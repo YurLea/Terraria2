@@ -11,7 +11,7 @@ function checkSupport(x, y) {
   else if (t === T.TREE || t === T.CACTUS) { const b = tileAt(x, y + 1); if (b !== t && !isBlock[b]) breakTile(x, y); }
   else if (t === T.TORCH) { if (!torchSupported(x, y)) breakTile(x, y); }
   else if (d.floor) { const [ox, oy] = furnOrigin(x, y); for (let dx = 0; dx < d.w; dx++) { const b = tileAt(ox + dx, oy + d.h); if (!(isSolidT[b] || b === T.PLATFORM)) { breakTile(x, y); return; } } }
-  else if (d.door) { const [ox, oy] = furnOrigin(x, y); if (!isBlock[tileAt(ox, oy - 1)] || !isBlock[tileAt(ox, oy + 3)]) breakTile(x, y); }
+  else if (d.door) { const [ox, oy] = furnOrigin(x, y); if (!doorFloor(ox, oy + 3)) breakTile(x, y); }
 }
 function breakTile(x, y, noDrop) {
   const t = tileAt(x, y); if (!t || !inb(x, y)) return;
@@ -56,6 +56,7 @@ function breakWall(x, y) {
   if (d.drop) spawnDrop(d.drop, 1, x * TS + 8, y * TS + 8);
   checkSupport(x, y);
 }
+function doorFloor(x, y) { const t = tileAt(x, y); return t === T.PLATFORM || isSolidT[t] === 1; }
 // Returns the origin [ox,oy] where `tile` would go if the cursor is on tx,ty, or null when the placement is invalid.
 function findPlace(tile, tx, ty) {
   const d = TD[tile];
@@ -68,11 +69,13 @@ function findPlace(tile, tx, ty) {
     const any = (x, y) => { const t = tileAt(x, y); return t !== 0 && !TD[t].plant; };
     if (d.kind === 'block' || d.platform || d.climb) return any(ox - 1, oy) || any(ox + 1, oy) || any(ox, oy - 1) || any(ox, oy + 1) || wallAt(ox, oy) > 0;
     if (tile === T.TORCH) return torchSupported(ox, oy) && !liquidAt(ox, oy);
-    if (d.door) return isBlock[tileAt(ox, oy - 1)] === 1 && isBlock[tileAt(ox, oy + 3)] === 1;
+    if (d.door) return doorFloor(ox, oy + d.h);
     if (d.floor) { for (let dx = 0; dx < d.w; dx++) { const b = tileAt(ox + dx, oy + d.h); if (!(isSolidT[b] || b === T.PLATFORM)) return false; } return true; }
     return true;
   };
-  if (d.door) { for (let k = 2; k >= 0; k--) if (tryAt(tx, ty - k)) return [tx, ty - k]; return null; }
+  // a door hangs in a doorway: it only needs solid ground under it, so it can
+  // stand in rooms of any height (ceiling or not), like in the original game
+  if (d.door) { for (let k = d.h; k >= 0; k--) if (tryAt(tx, ty - k)) return [tx, ty - k]; return null; }
   const ox = tx - ((d.w - 1) >> 1), oy = ty - (d.h - 1);
   return tryAt(ox, oy) ? [ox, oy] : null;
 }
@@ -311,19 +314,34 @@ class Player extends Entity {
     }
     if (ok) { if (--it.n <= 0) this.inv[this.sel] = null; this.useT = this.useMax = 20; this.useDef = null; this.aim = 2.2; }
   }
+  // Tools are class-locked like in the original game: wood only falls to an
+  // axe, solid tiles only crack under a pickaxe, walls only under a hammer.
+  needTool(kind) {
+    if (G.tick - this.warnT <= 120) return false;
+    this.warnT = G.tick;
+    Snd.play('deny');
+    UI.msg(kind === 'axe' ? 'Trees need an axe. Craft one from wood.' : kind === 'hammer' ? 'Walls come down with a hammer.' : 'Stone and soil need a pickaxe.', '#c0c0c0');
+    return false;
+  }
   mineHit(def) {
     const tg = this.target, mn = this.mine; if (!tg || !tg.mine) return;
     const x = tg.x, y = tg.y;
     if (mn.x !== x || mn.y !== y || mn.wall !== tg.wall) { mn.x = x; mn.y = y; mn.wall = tg.wall; mn.dmg = 0; }
     mn.t = G.tick;
     if (tg.wall) {
+      if (!(def && def.hammer)) { mn.dmg = 0; this.needTool('hammer'); return; }
       mn.hp = 60; mn.dmg += def.hammer; Snd.play('wood');
       const wp = WD[wallAt(x, y)].pal[1]; for (let i = 0; i < 3; i++) spawnPart(x * TS + rnd(2, 14), y * TS + rnd(2, 14), rnd(-1, 1), rnd(-1.5, 0.5), 16, wp, 2);
       if (mn.dmg >= mn.hp) { breakWall(x, y); mn.dmg = 0; mn.x = -1; }
       return;
     }
-    const t = tileAt(x, y), td = TD[t], power = td.tool === 'axe' ? ((def && def.axe) || 9) : ((def && def.pick) || 12);
+    const t = tileAt(x, y), td = TD[t];
+    // trees and cacti: axe only. every placed block: pickaxe only. plants,
+    // torches and small props can still be pulled out by hand.
+    const req = td.tool === 'axe' ? 'axe' : isBlock[t] ? 'pick' : null;
+    const power = req === 'axe' ? ((def && def.axe) || 0) : req === 'pick' ? ((def && def.pick) || 0) : 1;
     mn.hp = td.hp;
+    if (req && !power) { mn.dmg = 0; this.needTool(req); return; }
     if (td.tool === 'pick' && power < td.pick) {
       Snd.play('tink'); burst(x * TS + 8, y * TS + 8, '#fff0a0', 4, 1.5);
       if (G.tick - this.warnT > 200) { UI.msg(td.pick > 900 ? 'Bedrock cannot be broken.' : 'You need a stronger pickaxe to mine ' + td.name + '.', '#c0c0c0'); this.warnT = G.tick; }

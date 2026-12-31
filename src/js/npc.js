@@ -13,7 +13,7 @@ const NPCS = {
   merchant: {
     title: 'Merchant', names: ['Odo', 'Pim', 'Garrick', 'Hale'], look: { skin: '#e8b890', hair: '#d0d0d8', beard: '#d0d0d8', hat: '#7a4a9a', hatKind: 'cap', shirt: '#8a3a3a', pants: '#3a3a4a', shoes: '#2a2a2a' },
     cond: p => p.coins >= 1500,
-    shop: ['torch', 'arrow', 'rope', 'bottle', 'healing_potion', 'acorn', 'wood_bow', 'chest', 'glass', 'platform', 'copper_pickaxe', 'copper_axe'],
+    shop: ['torch', 'arrow', 'rope', 'bottle', 'healing_potion', 'acorn', 'wood_bow', 'door', 'chest', 'glass', 'platform', 'copper_pickaxe', 'copper_axe'],
     lines: ['Coin for goods, goods for coin. Simple as that.', 'I walked a long way to get here. Buy something.', 'Shift-click an item in your pack and I will take it off your hands.', 'Arrows? Potions? I have just the thing.']
   },
   nurse: {

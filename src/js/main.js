@@ -105,10 +105,12 @@ function render() {
   for (const e of G.enemies) if (!e.dead && onScreen(e.cx, e.cy, 80)) e.draw();
   p.draw();
   for (const e of G.drops) if (!e.dead && onScreen(e.cx, e.cy, 20)) e.draw();
-  for (const e of G.projs) if (!e.dead) e.draw();
   drawLiquids(x0, y0, x1, y1);
   drawParts();
   drawLight(x0 - 1, y0 - 1, x1 + 1, y1 + 1);
+  // projectiles ride on top of the darkness overlay: an arrow in flight must
+  // stay visible in a pitch-black cave instead of being swallowed by it
+  for (const e of G.projs) if (!e.dead) e.draw();
   UI.drawWorldOverlay();
   drawTexts();
   UI.draw();

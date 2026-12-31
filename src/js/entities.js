@@ -209,8 +209,9 @@ class Proj {
   }
   draw() {
     const d = this.d, x = Math.round(this.x), y = Math.round(this.y);
-    if (d.icon) { ctx.save(); ctx.translate(x, y); ctx.rotate(this.rot + Math.PI / 4); ctx.drawImage(SPR.icon[d.icon], -11, -5); ctx.restore(); }
-    else {
+    const ic = d.icon ? SPR.icon[d.icon] : null;
+    if (ic) { ctx.save(); ctx.translate(x, y); ctx.rotate(this.rot + Math.PI / 4); ctx.drawImage(ic, -11, -5); ctx.restore(); }
+    else if (d.color) {
       ctx.globalAlpha = 0.35; ctx.fillStyle = d.color; ctx.fillRect(x - 4, y - 3, 8, 6); ctx.fillRect(x - 3, y - 4, 6, 8);
       ctx.globalAlpha = 1; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 1, y - 1, 2, 2);
     }
