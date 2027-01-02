@@ -43,6 +43,11 @@ function boot() {
     };
     return ctx;
   }
+  const shadeFn = (h, f) => {
+    const n = parseInt(String(h).slice(1), 16);
+    const r = Math.min(255, ((n >> 16 & 255) * f) | 0), g = Math.min(255, ((n >> 8 & 255) * f) | 0), b = Math.min(255, ((n & 255) * f) | 0);
+    return `rgb(${r},${g},${b})`;
+  };
   const hash2 = (x, y, s) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 0x85EBCA77); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const context = vm.createContext({
     CFG: { DAY_TICKS: 86400, DAY_FRAC: 0.55, LIGHT_MAX: 32, SKY_DEPTH: 40 }, TS: 16,
@@ -50,12 +55,9 @@ function boot() {
     clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
     lerp: (a, b, t) => a + (b - a) * t,
     snap: v => Math.round(v * 2) / 2,   // core.js snaps to the screen pixel grid (View.scale 2 here)
-    shade: (h, f) => {
-      const n = parseInt(String(h).slice(1), 16);
-      const r = Math.min(255, ((n >> 16 & 255) * f) | 0), g = Math.min(255, ((n >> 8 & 255) * f) | 0), b = Math.min(255, ((n & 255) * f) | 0);
-      return `rgb(${r},${g},${b})`;
-    },
+    shade: shadeFn,
     hex2rgb: h => { const n = parseInt(String(h).slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; },
+    mixHex: (a, b, t) => shadeFn(a, 1),   // only used for the eye highlight
     Font: { glyphs: new Proxy({}, { get: () => ({ w: 5, rows: ['#####', '#...#', '#...#', '#####'] }) }) },
     View: { gw: 480, gh: 300, scale: 2, ui: 2, uw: 700, uh: 400, dpr: 1 },
     G: { frame: 0, tick: 0, dbg: { chunkRenders: 0 } },
@@ -122,14 +124,14 @@ test('humanoid is painted in the native buffer without clipping the head or feet
   }
 });
 
-test('the character is about two and a half tiles tall and stands on the anchor', () => {
+test('the character is about two tiles tall and stands on the anchor', () => {
   const h = boot();
   const { OY } = h.size;
   h.rec.length = 0;
   h.run(`paintHumanoid(__g, HUMAN_OX, HUMAN_OY, 1, ${JSON.stringify(look())}, { walk: -1 })`);
   const b = bounds(h.rec);
   const top = b.y0 - OY, bottom = b.y1 - OY;   // relative to the feet
-  assert.ok(top < -36 && top > -44, `head top at ${top}px, expected about -40`);
+  assert.ok(top < -29 && top > -36, `head top at ${top}px, expected about -32`);
   assert.ok(bottom >= 0 && bottom <= 6, `feet at ${bottom}px, expected 0..6`);
 });
 
@@ -142,8 +144,8 @@ test('short walkers are drawn smaller than full-size characters', () => {
     return -(bounds(h.rec).y0 - OY);
   };
   const full = height({}), small = height({ short: true });
-  assert.ok(small < full - 6, `short walker ${small}px vs full ${full}px`);
-  assert.ok(small > full * 0.6, `short walker ${small}px is too small next to ${full}px`);
+  assert.ok(small <= full - 4, `short walker ${small}px vs full ${full}px`);
+  assert.ok(small > full * 0.75, `short walker ${small}px is too small next to ${full}px`);
 });
 
 test('a hit flash paints the whole silhouette white', () => {

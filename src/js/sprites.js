@@ -508,171 +508,200 @@ function buildCreatures() {
     p.outline('#4a0c18'); return p.canvas();
   });
 }
-// Layered pixel-art humanoid used by the player, NPCs, zombies and skeletons.
-// The body is authored at the same resolution as the terrain (16 px per tile),
-// so a character is drawn 1:1 and never stretched: chunky head, shirt with a
-// collar and belt, trousers with a dark gap between the legs, boots, hands,
-// hair styles, hats, hoods, helmets and gear in hand all keep crisp pixels,
-// with a one-pixel dark outline around every part.
-// L: look {skin,hair,hairStyle,shirt,pants,shoes,eye,helmet,body,legs,hat,hatKind,beard,zombie,skeleton}
-// P: pose {walk: 0..1 or -1, air, arm: angle|null, item: canvas|null, flash, short, k: draw scale}
+// Pixel-art humanoid used by the player, NPCs and every walking monster.
+// The art is authored as a character grid at the same resolution as the
+// terrain (one cell = one art pixel), with a palette of slots that is filled
+// from the actor's look, so the same grid renders a player, a guide with a
+// green cap, a zombie or a skeleton:
+//   K outline   h/H/d hair (base/light/dark)   s/S/l skin
+//   b/B/D shirt (base/light/dark)   g/G hands   n/N/m trousers   k boots
+//   e/w/i eye (white/glare/iris)
+// Every character is painted into a native-resolution buffer and blitted 1:1,
+// so its pixels line up with the tile grid and never blur.
+const ART_W = 16;
+// head (rows 0-13) + torso (rows 14-22); the legs are separate so they can walk
+const ART_BODY = [
+  '.....K...KK..K..',
+  '....KhK.KhK.KhK.',
+  '..KKhhhKhhhKhhhK',
+  '..KhHHHhhhhhhhhK',
+  '.KhhHHHhhhhhhhHK',
+  '.KhhhHhhhhhhhhdK',
+  '.KhhhhhhhhhhhddK',
+  '.KhhhhhhhhhhhddK',
+  '.KhhhhhhhhhdddK.',
+  '.KhhhhhhKewissK.',
+  '.KhhhhhhKewissK.',
+  '.KhhsssSSssssSK.',
+  '..KKssssssssKK..',
+  '...KKKssssKKK...',
+  '...KKbbbbbbKK...',
+  '..KbBBbbbbbbDbK.',
+  '.KbbBBbbbbbbDDbK',
+  'KbbBBbbbbbbbbDDK',
+  'KbbBBbbbbbbbbDDK',
+  'KbbBBbbbbbbbbDDK',
+  'KgGBBbbbbbbbbDgK',
+  'KgGBBbbbbbbbbDgK',
+  '.KKKwwwwwwwwKKK.'
+];
+// one leg: shorts, shin, boot; the second leg is the same grid, mirrored
+const ART_LEG = [
+  'KnnnnK',
+  'KnnnnK',
+  'KnnnnK',
+  'KnNnnK',
+  'KnnnnK',
+  'KmmnnK',
+  'KmmnnK',
+  'KkkkkK',
+  'KkkkkK',
+  'KkkkkK',
+  'KKKKKK'
+];
+// outstretched arms of the walking dead
+const ART_ZARM = [
+  'KKKKKKKKK.',
+  'KssssssssK',
+  'KKKKKKKKK.'
+];
+const ART_ZHEAD = 'KKKKKKKKK';
+
+function artPalette(L, fl) {
+  const C = c => (fl ? '#ffffff' : c);
+  const sh = (c, f) => (fl ? '#ffffff' : shade(c, f));
+  const shirt = L.body || L.shirt || '#81c784';
+  const skin = L.skin || '#e8b890';
+  // a bald actor (a mummy, a skeleton) gets cloth in place of hair
+  const hair = L.hair || (L.skeleton ? '#ece6d8' : shade(shirt, 1.05));
+  const legs = L.legs || L.pants || '#0e4b59', shoes = L.shoes || '#3e2723';
+  const eye = L.eye || '#1a3278';
+  const hand = L.hands || skin;
+  const pal = {
+    K: fl ? '#ffffff' : '#141018',
+    h: C(hair), H: sh(hair, 1.34), d: sh(hair, 0.62),
+    s: C(skin), S: sh(skin, 0.84), l: sh(skin, 1.12),
+    b: C(shirt), B: sh(shirt, 1.22), D: sh(shirt, 0.76),
+    g: C(hand), G: sh(hand, 0.74),
+    n: C(legs), N: sh(legs, 1.55), m: sh(legs, 0.72),
+    k: C(shoes), x: sh(shoes, 1.4),
+    e: fl ? '#ffffff' : '#ffffff', w: fl ? '#ffffff' : mixHex(eye, '#ffffff', 0.72), i: C(eye)
+  };
+  if (L.skeleton) {         // bone body: no hair, cloth turns pale
+    pal.h = pal.H = pal.d = sh('#ece6d8', 1.0);
+    pal.s = C('#ece6d8'); pal.S = sh('#ece6d8', 0.86); pal.l = sh('#ece6d8', 1.1);
+    pal.b = C('#e2dccc'); pal.B = sh('#e2dccc', 1.12); pal.D = sh('#e2dccc', 0.84);
+    pal.g = C('#ece6d8'); pal.G = sh('#ece6d8', 0.8);
+    pal.n = C('#ded8c8'); pal.N = sh('#ded8c8', 1.12); pal.m = sh('#ded8c8', 0.86);
+  }
+  return pal;
+}
+
+function blitArt(g, rows, ox, oy, pal) {
+  for (let y = 0; y < rows.length; y++) {
+    const row = rows[y];
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      if (ch === '.') continue;
+      const c = pal[ch];
+      if (c) R(g, c, ox + x, oy + y, 1, 1);
+    }
+  }
+}
+
 const HumanRaster = { cv: null, g: null };
-const HUMAN_RASTER = 80, HUMAN_OX = 40, HUMAN_OY = 66;
+const HUMAN_RASTER = 80, HUMAN_OX = 40, HUMAN_OY = 70;
 function drawHumanoid(g, x, y, dir, L, P) {
   if (!HumanRaster.cv) [HumanRaster.cv, HumanRaster.g] = mkCanvas(HUMAN_RASTER, HUMAN_RASTER);
   const r = HumanRaster.g;
   r.clearRect(0, 0, HUMAN_RASTER, HUMAN_RASTER);
   paintHumanoid(r, HUMAN_OX, HUMAN_OY, dir, L, P);
-  // Rotated limbs are rasterized at native resolution first, so every edge sits
-  // on the same pixel grid as the terrain.
   const k = P.k || 1;
   if (k === 1) g.drawImage(HumanRaster.cv, Math.round(x) - HUMAN_OX, Math.round(y) - HUMAN_OY);
   else g.drawImage(HumanRaster.cv, 0, 0, HUMAN_RASTER, HUMAN_RASTER, Math.round(x - HUMAN_OX * k), Math.round(y - HUMAN_OY * k), HUMAN_RASTER * k, HUMAN_RASTER * k);
 }
+
 function paintHumanoid(g, x, y, dir, L, P) {
   g.save(); g.translate(snap(x), snap(y)); g.scale(dir, 1);
-  const fl = P.flash, C = c => (fl ? '#ffffff' : c), O = fl ? '#ffffff' : '#141018';
-  const sh = (c, f) => (fl ? '#ffffff' : shade(c || '#808080', f));
+  const pal = artPalette(L, P.flash);
+  const legRows = P.short ? ART_LEG.slice(4) : ART_LEG;   // small walkers get stubbier legs
+  const legH = legRows.length, bodyH = ART_BODY.length;
   const frame = P.walk >= 0 ? Math.floor(P.walk * 12) % 12 : 0;
   const stride = [0, 1, 2, 3, 2, 1, 0, -1, -2, -3, -2, -1];
   const sw = P.swim ? Math.sin(P.time * 0.13) * 2 : P.air ? (P.vy < 0 ? 2 : 1) : (P.walk >= 0 ? stride[frame] : 0);
   const bob = P.walk >= 0 && !P.air && (frame === 2 || frame === 3 || frame === 8 || frame === 9) ? -1 : 0;
-  const skel = !!L.skeleton, zomb = !!L.zombie;
-  // proportions: short actors (cave walkers with a small hitbox) get stubbier legs
-  const legsH = P.short ? 10 : 15, torsoH = P.short ? 10 : 12;
-  const hipY = -legsH, chestY = hipY - torsoH;
-  const skin = C(L.skin || '#e8b890'), skinD = sh(L.skin || '#e8b890', 0.84), skinL = sh(L.skin || '#e8b890', 1.12);
-  const shirt = C(L.body || L.shirt || '#8a8a9a'), shirtD = sh(L.body || L.shirt || '#8a8a9a', 0.76), shirtL = sh(L.body || L.shirt || '#8a8a9a', 1.22);
-  const pants = C(L.legs || L.pants || '#4a4a5a'), pantsD = sh(L.legs || L.pants || '#4a4a5a', 0.78), pantsL = sh(L.legs || L.pants || '#4a4a5a', 1.15);
-  const shoes = C(L.shoes || '#3a2a1a'), shoesD = sh(L.shoes || '#3a2a1a', 0.8), shoesL = sh(L.shoes || '#3a2a1a', 1.35);
-  const hair = L.hair ? C(L.hair) : null, hairD = L.hair ? sh(L.hair, 0.8) : null, hairL = L.hair ? sh(L.hair, 1.3) : null;
-  const eyeC = C(L.eye || '#2a1c14');
-  const bone = C('#ece6d8'), boneD = sh('#ece6d8', 0.8);
+  const bodyY = -legH - bodyH + 2 + bob;   // the hem overlaps the top of the legs
+  const liftBack = P.air ? 1 : sw < -1 ? 2 : 0;
+  const liftFront = P.air ? 2 : sw > 1 ? 2 : 0;
+  const zomb = !!L.zombie;
 
-  // ---- legs: four pixels of trouser each, a dark gap between them ----
-  const leg = (x0, lift, back) => {
-    const top = hipY + 1, pl = back ? pantsD : pants;
-    R(g, O, x0 - 1, top - 1 - lift, 6, legsH - 1);
-    R(g, pl, x0, top - lift, 4, legsH - 6);
-    if (!back) R(g, pantsL, x0, top - lift, 1, legsH - 6);         // lit front seam
-    else R(g, pantsD, x0 + 2, top - lift, 2, legsH - 6);
-    if (skel) { R(g, O, x0 + 1, top - lift + 3, 2, 1); R(g, O, x0 + 1, top - lift + 6, 2, 1); }
-    R(g, back ? shoesD : shoes, x0 - 1, -5 - lift, 6, 4);          // boot
-    R(g, O, x0 - 1, -lift, 6, 1);
-    R(g, back ? shoes : shoesL, x0 - 1, -5 - lift, 5, 1);            // boot top
-  };
-  // ---- arms: sleeve, bare forearm, fist. The pose angle swings the whole arm ----
-  const arm = (a, back) => {
-    g.save(); g.translate(back ? -4 : 4, chestY + 3 + bob); g.rotate(-a);
-    R(g, O, -1, -2, 5, 12);
-    R(g, back ? shirtD : shirt, 0, -1, 3, skel ? 3 : 5);
-    if (!back) R(g, shirtL, 0, -1, 2, 1);
-    R(g, back ? sh(L.skin || '#e8b890', 0.78) : skin, 0, 4, 3, 6);
-    if (!back) R(g, skinL, 0, 4, 1, 4);
-    if (skel) { R(g, O, 1, 0, 1, 9); R(g, O, 0, 8, 3, 1); }
-    if (!back && P.item) { g.translate(0.5, 8); g.rotate(2.356); g.drawImage(P.item, -3, -13); }
-    g.restore();
-  };
-
-  const shoeY = P.air ? 3 : 0;
-  arm(L.zombie ? 1.65 : P.climb ? 2.4 - Math.sin(P.time * 0.18) * 0.6 : P.swim ? 1.6 - sw * 0.5 : P.air ? (P.vy < 0 ? 2.7 : -0.5) : sw * 0.22, true);
-  leg(-5 - sw, P.air ? shoeY : sw < -1 ? 2 : 0, true);
-  leg(1 + sw, P.air ? 1 : sw > 1 ? 2 : 0, false);
-
-  // ---- torso: ten pixels of shirt between broad shoulders ----
-  R(g, O, -5, chestY - 1 + bob, 10, torsoH + 3);
-  R(g, shirt, -4, chestY + bob, 8, torsoH);
-  R(g, shirtD, -4, chestY + bob, 2, torsoH);                       // shaded back
-  R(g, shirtL, -1, chestY + bob, 5, 1);                            // shoulder light
-  if (skel) {                                                      // rib cage over a dark chest
-    R(g, C('#2a2430'), -4, chestY + bob, 8, torsoH);
-    R(g, bone, -1, chestY + bob, 3, torsoH);
-    for (let i = 1; i < torsoH - 1; i += 2) { R(g, bone, -4, chestY + i + bob, 3, 1); R(g, bone, 1, chestY + i + bob, 4, 1); }
-  } else {
-    if (zomb) { R(g, skinD, -3, chestY + 3 + bob, 2, 2); R(g, skinD, 2, chestY + 6 + bob, 2, 1); } // torn cloth
-    R(g, shirtD, -4, hipY - 2 + bob, 8, 2);                        // hem
-    R(g, C('#4a3524'), -4, hipY - 1 + bob, 8, 1);                  // belt
-    R(g, C('#e0c060'), -1, hipY - 1 + bob, 2, 1);                  // buckle
-    R(g, shirtD, -1, chestY + bob, 4, 2);                          // collar
-    R(g, skinD, 0, chestY + 1 + bob, 2, 1);                        // neck in the collar
+  // ---- legs first: the hem of the shirt covers their tops ----
+  blitArt(g, legRows, -7, bodyY + bodyH - 2 + liftBack, pal);
+  blitArt(g, legRows, 1, bodyY + bodyH - 2 + liftFront, pal);
+  // ---- outstretched arm of the walking dead, behind the body ----
+  if (zomb) { g.save(); g.translate(2, bodyY + 8); blitArt(g, ART_ZARM, 0, 0, pal); g.restore(); }
+  // ---- head and torso ----
+  blitArt(g, ART_BODY, -8, bodyY, pal);
+  // ---- skeleton: sockets and teeth over the face ----
+  if (L.skeleton) {
+    R(g, pal.K, -5, bodyY + 9, 3, 2); R(g, pal.K, 0, bodyY + 9, 3, 2);    // sockets
+    R(g, pal.K, -2, bodyY + 11, 2, 2);                                    // nose hole
+    R(g, pal.K, -5, bodyY + 13, 11, 1);                                   // teeth line
+    R(g, pal.S, -4, bodyY + 14 - 1, 1, 1); R(g, pal.S, 1, bodyY + 13, 1, 1);
   }
-
-  // ---- head: ten pixels wide, ten tall, one-pixel outline, face on the front ----
-  const hx = -5, hy = chestY - 9 + bob, hw = 10, hh = 10;
-  R(g, O, hx, hy, hw, hh);
-  R(g, skin, hx + 1, hy + 1, hw - 2, hh - 2);
-  R(g, skinD, hx + 1, hy + 1, 2, hh - 3);                           // back of the head in shade
-  R(g, skinL, hx + 2, hy + 1, hw - 4, 1);                           // forehead light
-  if (skel) {
-    R(g, O, hx + 2, hy + 3, 2, 2); R(g, O, hx + 5, hy + 3, 2, 2);   // sockets
-    R(g, O, hx + 4, hy + 5, 1, 1);                                  // nose
-    R(g, O, hx + 2, hy + 7, 5, 1); R(g, boneD, hx + 3, hy + 8, 1, 1); R(g, boneD, hx + 5, hy + 8, 1, 1);
-  } else {
-    R(g, skinD, hx + 3, hy + 3, 3, 1);                              // brow
-    R(g, '#ffffff', hx + 4, hy + 4, 3, 2); R(g, eyeC, hx + 6, hy + 4, 1, 2);   // eye
-    R(g, skinD, hx + 3, hy + 6, 1, 1);                              // nose
-    R(g, sh(L.skin || '#e8b890', 0.66), hx + 4, hy + 7, 3, 1);      // mouth
-    R(g, skinL, hx + 7, hy + 5, 1, 2);                              // cheek light
+  // ---- hair styles: a second layer over the base hair ----
+  const hat = L.hat ? C(L.hat) : null;
+  function C(c) { return P.flash ? '#ffffff' : c; }
+  if (L.hair && !L.skeleton && !L.helmet && !L.hat) {
+    const st = ((L.hairStyle | 0) % 5 + 5) % 5;
+    const hi = pal.H, base = pal.h, dk = pal.d;
+    if (st === 1) { R(g, base, -8, bodyY + 10, 2, 4); R(g, dk, -8, bodyY + 13, 2, 1); R(g, base, 6, bodyY + 10, 2, 3); }
+    else if (st === 2) { for (const dx of [-6, -3, 0, 3, 6]) { R(g, pal.K, dx - 1, bodyY - 2, 2, 2); R(g, base, dx - 1, bodyY - 1, 1, 1); } }
+    else if (st === 3) { R(g, base, -7, bodyY - 1, 14, 3); R(g, hi, -5, bodyY - 1, 5, 1); }
+    else if (st === 4) { R(g, pal.K, -10, bodyY + 1, 3, 7); R(g, base, -9, bodyY + 2, 2, 5); R(g, dk, -9, bodyY + 6, 2, 2); }
+    else { R(g, base, -6, bodyY + 1, 13, 2); R(g, hi, -4, bodyY + 1, 6, 1); }
   }
-
-  // ---- hair: a cap of two rows, a back of the head and a style on top ----
-  const hatKind = L.hatKind || 'cap';
-  const hidden = L.helmet || hatKind === 'hood' || hatKind === 'wizard';
-  if (hair && !skel) {
-    const s = ((L.hairStyle | 0) % 5 + 5) % 5;
-    R(g, O, hx, hy - 2, hw, 3);                                     // top outline
-    R(g, hair, hx + 1, hy - 1, hw - 2, 3);                          // cap
-    R(g, hairL, hx + 4, hy - 1, 4, 1);
-    R(g, hair, hx + 1, hy + 1, 2, 4);                               // back of the head
-    R(g, hairD, hx + 1, hy + 5, 2, 2);
-    R(g, hairD, hx + 1, hy + 2, 1, 3);                              // shading line
-    if (s === 1) { R(g, hair, hx + 1, hy + 1, 3, 5); R(g, hairD, hx + 2, hy + 6, 2, 2); }          // long
-    else if (s === 2) { for (const dx of [2, 5, 8]) { R(g, O, hx + dx - 1, hy - 4, 3, 3); R(g, hair, hx + dx, hy - 3, 2, 2); } } // spiky
-    else if (s === 3) { R(g, hair, hx + 1, hy - 1, hw - 2, 4); R(g, hairD, hx + 2, hy + 3, 6, 1); }  // bowl cut
-    else if (s === 4) { R(g, hair, hx + 1, hy + 1, 3, 5); R(g, O, hx - 1, hy + 2, 3, 6); R(g, hair, hx, hy + 3, 2, 4); R(g, hairD, hx, hy + 6, 2, 1); } // ponytail
-    else { R(g, hair, hx + 3, hy + 1, 5, 2); R(g, hairD, hx + 4, hy + 2, 4, 1); R(g, hair, hx + 6, hy + 1, 2, 3); }  // fringe
-    if (!hidden && L.beard) { R(g, C(L.beard), hx + 2, hy + 6, 7, 3); R(g, sh(L.beard, 0.82), hx + 2, hy + 8, 7, 1); }
-  }
-  // ---- helmet, hood, wizard hat, nurse cap or flat cap ----
+  // ---- hats and helmets ----
   if (L.helmet) {
-    const m = C(L.helmet), mMid = sh(L.helmet, 0.82), mLit = sh(L.helmet, 1.35);
-    R(g, O, hx - 1, hy - 3, hw + 2, 7); R(g, m, hx, hy - 2, hw, 5);
-    R(g, mLit, hx + 3, hy - 2, 5, 1); R(g, mMid, hx, hy + 2, hw, 1);
-    R(g, m, hx, hy + 3, 2, 5); R(g, O, hx + 1, hy + 2, 4, 1);       // cheek guard over the face
-    R(g, O, hx + 6, hy - 1, 2, 2); R(g, mLit, hx + 7, hy - 1, 1, 1);
-  } else if (L.hat) {
-    const hc = C(L.hat), hl = sh(L.hat, 1.3), hd = sh(L.hat, 0.78);
-    if (hatKind === 'hood') {
-      R(g, O, hx - 1, hy - 2, hw + 2, hh + 2);
-      R(g, hc, hx, hy - 1, hw, hh + 1);
-      R(g, hl, hx + 1, hy - 1, hw - 2, 1);
-      R(g, hd, hx, hy + 2, hw - 1, hh - 4);                         // shadow inside the hood
-      R(g, skin, hx + 2, hy + 4, hw - 3, hh - 6);
-      R(g, '#ffffff', hx + 5, hy + 4, 2, 2); R(g, eyeC, hx + 6, hy + 4, 1, 2);
-      R(g, skinD, hx + 5, hy + 7, 1, 1);
-      R(g, hd, hx, hy + hh, 4, 3);                                  // cloth on the shoulder
-    } else if (hatKind === 'wizard') {
-      R(g, O, hx - 1, hy - 1, hw + 3, 4); R(g, hc, hx, hy, hw + 1, 2);        // brim
-      R(g, O, hx + 2, hy - 7, hw - 4, 7); R(g, hc, hx + 3, hy - 6, hw - 6, 6);
-      R(g, hl, hx + 4, hy - 6, 2, 5);
-      R(g, O, hx + 6, hy - 10, 4, 4); R(g, hc, hx + 7, hy - 9, 2, 3);
-      R(g, '#f0c83c', hx + 2, hy - 1, hw - 3, 1);
-    } else if (hatKind === 'nurse') {
-      if (hair) { R(g, hair, hx + 1, hy - 1, hw - 2, 3); R(g, hairL, hx + 2, hy - 1, 5, 1); R(g, hair, hx, hy + 1, 2, 4); }
-      R(g, O, hx + 2, hy - 5, hw - 3, 5); R(g, hc, hx + 3, hy - 4, hw - 5, 3);
-      R(g, '#e03c50', hx + 5, hy - 3, 3, 1); R(g, '#e03c50', hx + 6, hy - 4, 1, 3);
-      R(g, hc, hx + 3, hy - 1, hw - 5, 1);
-    } else { // flat cap with a brim to the front (merchants, travellers)
-      if (hair) { R(g, hair, hx + 1, hy + 1, 1, 3); R(g, hairD, hx + 1, hy + 3, 1, 1); }
-      R(g, O, hx - 1, hy - 5, hw + 2, 6); R(g, hc, hx, hy - 4, hw, 4);
-      R(g, hl, hx + 3, hy - 4, 5, 1); R(g, hd, hx, hy - 1, hw, 1);
-      R(g, O, hx - 2, hy, hw + 5, 2); R(g, hd, hx - 1, hy, hw + 3, 1);
+    const m = C(L.helmet), mMid = P.flash ? '#ffffff' : shade(L.helmet, 0.8), mLit = P.flash ? '#ffffff' : shade(L.helmet, 1.35);
+    R(g, pal.K, -8, bodyY - 3, 16, 12); R(g, m, -7, bodyY - 2, 14, 10);   // dome over the hair
+    R(g, mLit, -5, bodyY - 2, 7, 1); R(g, mMid, -7, bodyY + 6, 14, 1);
+    R(g, m, -7, bodyY + 7, 3, 4); R(g, m, 5, bodyY + 7, 2, 4);            // cheek guards
+    R(g, pal.K, -1, bodyY - 2, 2, 9);                                     // nose guard
+    R(g, pal.K, -6, bodyY + 8, 13, 1);                                    // rim above the eyes
+    R(g, pal.K, 2, bodyY + 2, 3, 2); R(g, mLit, 3, bodyY + 2, 1, 1);      // visor slit
+  } else if (hat) {
+    const hc = hat, hl = P.flash ? '#ffffff' : shade(L.hat, 1.32), hd = P.flash ? '#ffffff' : shade(L.hat, 0.76);
+    const kind = L.hatKind || 'cap';
+    if (kind === 'hood') {
+      R(g, pal.K, -9, bodyY - 3, 18, 18); R(g, hc, -8, bodyY - 2, 16, 16);
+      R(g, hl, -6, bodyY - 2, 9, 1);
+      R(g, hd, -7, bodyY + 1, 14, 12);                                     // shadow inside the hood
+      R(g, pal.s, -5, bodyY + 4, 9, 8);                                    // face in the opening
+      R(g, pal.e, 0, bodyY + 8, 2, 2); R(g, pal.i, 2, bodyY + 8, 1, 2);
+      R(g, pal.S, 0, bodyY + 11, 2, 1);
+      R(g, hd, -8, bodyY + 14, 6, 4);
+    } else if (kind === 'wizard') {
+      R(g, pal.K, -9, bodyY - 1, 19, 4); R(g, hc, -8, bodyY, 17, 2);       // brim
+      R(g, pal.K, -4, bodyY - 9, 8, 9); R(g, hc, -3, bodyY - 8, 6, 8);
+      R(g, hl, -1, bodyY - 8, 2, 7);
+      R(g, pal.K, 0, bodyY - 13, 5, 5); R(g, hc, 1, bodyY - 12, 3, 4);     // tip
+      R(g, '#f0c83c', -7, bodyY - 1, 15, 1);
+    } else if (kind === 'nurse') {
+      R(g, pal.K, -3, bodyY - 6, 9, 5); R(g, hc, -2, bodyY - 5, 7, 3);
+      R(g, '#e03c50', 0, bodyY - 4, 3, 1); R(g, '#e03c50', 1, bodyY - 5, 1, 3);
+      R(g, hc, -2, bodyY - 2, 7, 1);
+    } else { // flat cap with a brim to the front
+      R(g, pal.K, -8, bodyY - 6, 16, 8); R(g, hc, -7, bodyY - 5, 14, 5);
+      R(g, hl, -4, bodyY - 5, 6, 1); R(g, hd, -7, bodyY - 1, 14, 1);
+      R(g, pal.K, -9, bodyY, 19, 2); R(g, hd, -8, bodyY, 17, 1);           // brim
     }
   }
-
-  // ---- front arm last so the tool sits over the body ----
-  const frontA = P.arm != null ? P.arm : L.zombie ? 1.45 : P.climb ? 2.4 + Math.sin(P.time * 0.18) * 0.6 : P.swim ? 1.6 + sw * 0.5 : (P.air ? (P.vy < 0 ? 2.5 : 0.65) : -sw * 0.22);
-  arm(frontA, false);
+  // ---- tool in hand ----
+  if (P.item) {
+    const a = P.arm != null ? P.arm : 0.5;
+    g.save(); g.translate(2, bodyY + 18); g.rotate(-a + 0.5); g.drawImage(P.item, -3, -12); g.restore();
+  }
   g.restore();
 }
 // ---- parallax mountain layers: SPR.mtn[biome][layer] (512 wide, tileable) ----

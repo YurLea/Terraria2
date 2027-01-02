@@ -57,9 +57,9 @@ only to a pickaxe, walls only to a hammer, a door needs nothing but a floor
 and toggles between solid and passable, and a shot arrow renders a full frame.
 The humanoid tests measure the character silhouette in native buffer pixels:
 nothing (hair, cap, hood, wizard hat, nurse cap, helmet, ponytail, beard) is
-clipped by the buffer, the figure stands on its anchor at about 40 px, short
-walkers are clearly smaller, every pose keeps the arms inside the buffer, and
-a scaled preview blits the buffer once.
+clipped by the buffer, the figure stands on its anchor at about 32 px, short
+walkers are clearly smaller, every pose stays inside the buffer, a hit flash
+paints nothing but white, and a scaled preview blits the buffer once.
 
 ## Visual rendering
 
@@ -71,16 +71,22 @@ screen as before and blocks, characters and items keep the same physical size
 on retina displays. `Settings.zoom` still overrides it.
 
 Characters have a 14 × 40 collision box (2.5 tiles tall, fitting a three-tile
-door). Every actor — the player, the five residents, zombies, mummies and
-skeletons — is painted once into an 80 × 80 native-resolution buffer and then
-blitted 1:1, so all of its edges land on the same pixel grid as the terrain.
-The look follows the reference sheet: a ten-pixel head with a fringe, a hat,
-a helmet or a hood, a broad shirt with sleeves and a belt, four-pixel legs with
-a dark gap and boots. Walkers with a small hitbox get stubbier legs. Walking,
-rising/falling, swimming, climbing and swinging a tool have separate poses;
-rotated limbs are rasterized before scaling to keep the pixel-art silhouette,
-and a hit flash repaints the whole silhouette white. The menus reuse the same
-raster with `k` (character list, creation preview).
+door). Every humanoid — the player, the five residents, zombies, mummies and
+skeletons — is drawn from one character grid authored at terrain resolution
+(one cell = one art pixel, sixteen cells wide) and blitted 1:1, so its pixels
+line up with the tile grid. The grid follows the reference sheet: a shaggy
+multi-tone head of hair with an eye built from a white sclera, a glare and an
+iris; a shaded shirt with a collar; bare hands; trousers with a lit front seam;
+heavy boots; a one-pixel outline around everything. Palette slots (`h/H/d`
+hair, `s/S` skin, `b/B/D` shirt, `g/G` hands, `n/N/m` trousers, `k` boots,
+`e/w/i` eye) are filled from the actor's look, so the same art renders a
+player, a guide with a green cap, a zombie or a skeleton (sockets and teeth).
+Hair styles, caps, hoods, wizard hats, nurse caps and helmets are painted as a
+second layer, small walkers get stubbier legs, and the walking dead stretch
+their arms forward. Walking, rising/falling and swimming shift the legs and
+bob the body; a tool is drawn in the hand at the swing angle; a hit flash
+repaints the whole silhouette white. The menus reuse the same buffer with `k`
+(character list, creation preview).
 Plants and tree crowns animate on the simulation clock; cached backgrounds
 combine mountain and forest parallax layers with clustered clouds.
 
