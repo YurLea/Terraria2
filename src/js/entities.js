@@ -368,7 +368,7 @@ class Enemy extends Entity {
       const s = SPR.makeSlime(d.col), sy = this.onGround ? 1 - 0.14 * Math.max(0, (16 - this.timer) / 16) : 1.14, sx = 1 / sy, w = Math.round(16 * sx), h = Math.round(12 * sy);
       img(s, snap(this.cx - w / 2), y + this.h - h + 1, w, h);
     } else if (d.ai === 'walker') {
-      drawHumanoid(ctx, this.cx, y + this.h, this.dir, d.look, { walk: this.walk, air: !this.onGround, vy: this.vy, swim: this.inLiq, time: G.tick, arm: this.throwT > 0 ? 2.8 - this.throwT * 0.15 : null, flash: fl });
+      drawHumanoid(ctx, this.cx, y + this.h, this.dir, d.look, { walk: this.walk, air: !this.onGround, vy: this.vy, swim: this.inLiq, time: G.tick, short: this.h <= 30, arm: this.throwT > 0 ? 2.8 - this.throwT * 0.15 : null, flash: fl });
     } else if (d.ai === 'bat') {
       const s = SPR.bat[(this.anim >> 3) & 1]; ctx.save(); ctx.translate(snap(this.cx), snap(this.cy)); ctx.scale(this.dir, 1); img(s, -9, -6, 18, 12); ctx.restore();
     } else if (d.ai === 'flyer') {

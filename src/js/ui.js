@@ -450,7 +450,7 @@ const Menu = {
     } else if (sc === 'chars') {
       title('Select Character');
       this.listBox(this.chars, cx, 50, (c, x, y) => {
-        drawHumanoid(ctx, x + 16, y + 31, 1, c.look, { walk: -1 });
+        drawHumanoid(ctx, x + 16, y + 31, 1, c.look, { walk: -1, k: 0.7 });
         text(ctx, c.name, x + 34, y + 6, '#ffffff'); text(ctx, c.maxHp + ' life   ' + c.maxMana + ' mana   ' + fmtCoins(c.coins), x + 34, y + 18, '#a0a8c8');
       }, c => { this.ch = c; this.go('worlds'); }, c => Game.deleteChar(c));
       if (this.button('New Character', cx - 70, UH - 44)) { this.form = { name: '' }; this.look = randomLook(); this.go('newchar'); this.focus = 'name'; }
@@ -458,7 +458,7 @@ const Menu = {
     } else if (sc === 'newchar') {
       title('Create Character');
       const L = this.look, x0 = cx - 150;
-      uiPanel(x0, 50, 90, 130); ctx.save(); ctx.translate(x0 + 45, 162); ctx.scale(3, 3); drawHumanoid(ctx, 0, 0, 1, L, { walk: (G.frame * 0.012) % 1 }); ctx.restore();
+      uiPanel(x0, 50, 90, 130); ctx.save(); ctx.translate(x0 + 45, 167); ctx.scale(2.4, 2.4); drawHumanoid(ctx, 0, 0, 1, L, { walk: (G.frame * 0.012) % 1 }); ctx.restore();
       text(ctx, 'Name', x0 + 104, 54, '#e8e8f0'); this.field('name', x0 + 136, 50, 150, 16);
       const row = (label, key, y) => {
         text(ctx, label, x0 + 104, y + 3, '#e8e8f0');

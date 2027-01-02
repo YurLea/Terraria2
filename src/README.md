@@ -55,6 +55,11 @@ the rules behind the arrow/render crash, tool classes, doors and the default
 sprite scale: every item has an icon sprite, trees fall only to an axe, blocks
 only to a pickaxe, walls only to a hammer, a door needs nothing but a floor
 and toggles between solid and passable, and a shot arrow renders a full frame.
+The humanoid tests measure the character silhouette in native buffer pixels:
+nothing (hair, cap, hood, wizard hat, nurse cap, helmet, ponytail, beard) is
+clipped by the buffer, the figure stands on its anchor at about 40 px, short
+walkers are clearly smaller, every pose keeps the arms inside the buffer, and
+a scaled preview blits the buffer once.
 
 ## Visual rendering
 
@@ -66,9 +71,16 @@ screen as before and blocks, characters and items keep the same physical size
 on retina displays. `Settings.zoom` still overrides it.
 
 Characters have a 14 × 40 collision box (2.5 tiles tall, fitting a three-tile
-door). Their head retains native pixels while the torso and legs are lengthened.
-Walking, rising/falling, swimming and climbing have separate poses. Rotated
-limbs are rasterized before scaling to retain the pixel-art silhouette.
+door). Every actor — the player, the five residents, zombies, mummies and
+skeletons — is painted once into an 80 × 80 native-resolution buffer and then
+blitted 1:1, so all of its edges land on the same pixel grid as the terrain.
+The look follows the reference sheet: a ten-pixel head with a fringe, a hat,
+a helmet or a hood, a broad shirt with sleeves and a belt, four-pixel legs with
+a dark gap and boots. Walkers with a small hitbox get stubbier legs. Walking,
+rising/falling, swimming, climbing and swinging a tool have separate poses;
+rotated limbs are rasterized before scaling to keep the pixel-art silhouette,
+and a hit flash repaints the whole silhouette white. The menus reuse the same
+raster with `k` (character list, creation preview).
 Plants and tree crowns animate on the simulation clock; cached backgrounds
 combine mountain and forest parallax layers with clustered clouds.
 
